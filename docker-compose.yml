@@ -1,9 +1,13 @@
 # Servidor de tasktui autoalojado.
 #   cp .env.example .env     # y edita API_TOKEN (y MCP_SECRET si quieres MCP)
 #   docker compose up -d
+# Sin abrir puertos en casa: usa docker-compose.tunnel.yml (Cloudflare Tunnel).
 services:
   tasktui:
-    build: .
+    image: ghcr.io/alfonsohr98/tasktui:latest
+    # Para compilar desde este código en vez de descargar la imagen:
+    #   comenta «image:», descomenta «build:» y usa  docker compose up -d --build
+    # build: .
     restart: unless-stopped
     ports:
       - "127.0.0.1:8787:8787"   # solo local; pon delante un proxy HTTPS (ver README)
@@ -11,6 +15,7 @@ services:
       API_TOKEN: ${API_TOKEN:?Define API_TOKEN en .env}
       MCP_SECRET: ${MCP_SECRET:-}
       TZ_OFFSET_MINUTES: ${TZ_OFFSET_MINUTES:-0}
+      PUBLIC_URL: ${PUBLIC_URL:-}
     volumes:
       - tasktui-data:/data     # aquí vive la base SQLite
 

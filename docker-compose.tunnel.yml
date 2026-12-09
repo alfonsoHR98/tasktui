@@ -1,0 +1,38 @@
+# Servidor de tasktui en casa SIN abrir puertos, con Cloudflare Tunnel.
+#
+# Pasos:
+#   1. En Cloudflare Zero Trust: Networks > Tunnels > Create a tunnel (cloudflared).
+#   2. Copia el token del túnel a .env como TUNNEL_TOKEN=...
+#      (el resto de .env: API_TOKEN, opcional MCP_SECRET; ver .env.example).
+#   3. En «Public Hostname» del túnel añade tu nombre público (p. ej. tareas.ejemplo.com)
+#      con servicio  HTTP  →  tasktui:8787   y pon PUBLIC_URL=https://tareas.ejemplo.com en .env.
+#   4. Arranca:   docker compose -f docker-compose.tunnel.yml up -d
+#   5. Conecta tu terminal:   tasktui server connect https://tareas.ejemplo.com
+services:
+  tasktui:
+    image: ghcr.io/alfonsohr98/tasktui:latest
+    restart: unless-stopped
+    # Sin «ports»: solo cloudflared (misma red) puede llegar al servidor.
+    environment:
+      API_TOKEN: ${API_TOKEN:?Define API_TOKEN en .env}
+      MCP_SECRET: ${MCP_SECRET:-}
+      TZ_OFFSET_MINUTES: ${TZ_OFFSET_MINUTES:-0}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    volumes:
+      - tasktui-data:/data
+    networks: [interna]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --url http://tasktui:8787
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?Define TUNNEL_TOKEN en .env}
+    depends_on: [tasktui]
+    networks: [interna]
+
+networks:
+  interna:
+
+volumes:
+  tasktui-data:

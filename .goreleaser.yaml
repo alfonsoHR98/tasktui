@@ -34,3 +34,17 @@ changelog:
   sort: asc
   filters:
     exclude: ["^docs:", "^test:"]
+
+# TODO Homebrew: crea el repositorio alfonsoHR98/homebrew-tap, un token con permiso
+# de escritura en él (secreto HOMEBREW_TAP_TOKEN en el repo y en release.yml) y activa:
+#
+# brews:
+#   - name: tasktui
+#     ids: [tasktui]
+#     repository:
+#       owner: alfonsoHR98
+#       name: homebrew-tap
+#       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+#     homepage: https://github.com/alfonsoHR98/tasktui
+#     description: Tareas en la terminal (Markdown + Obsidian + servidor)
+#     license: MIT

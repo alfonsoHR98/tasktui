@@ -138,6 +138,9 @@ type RemoteStore struct {
 	Offline bool
 }
 
+// CachePath es la ruta de la caché sin conexión de un servidor.
+func CachePath(u string) string { return cachePath(u) }
+
 // cachePath: una caché por servidor.
 func cachePath(u string) string {
 	host := u

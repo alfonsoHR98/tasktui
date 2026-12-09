@@ -7,6 +7,7 @@
 //	DATABASE_PATH      archivo SQLite (por defecto tasktui.db; en Docker /data/tasktui.db).
 //	TZ_OFFSET_MINUTES  zona para «hoy» (por defecto 0; México = -360).
 //	PORT, BIND         dónde escucha (por defecto 8787 y 0.0.0.0).
+//	PUBLIC_URL         (opcional) URL pública con HTTPS; solo cambia lo que se imprime al arrancar.
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/alfonsoHR98/tasktui/internal/core"
@@ -42,6 +44,31 @@ func healthcheck() {
 		os.Exit(1)
 	}
 	os.Exit(0)
+}
+
+// banner es el texto de arranque. Nunca incluye API_TOKEN ni MCP_SECRET.
+func banner(addr, dbPath string, mcp bool, publicURL string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "tasktui-server %s escuchando en %s (base: %s)\n", core.Version, addr, dbPath)
+	pub := strings.TrimRight(strings.TrimSpace(publicURL), "/")
+	if pub != "" {
+		fmt.Fprintf(&b, "  Web y API:  %s/\n", pub)
+	} else {
+		fmt.Fprintf(&b, "  Web y API:  http://%s   (pon delante HTTPS: Cloudflare Tunnel, Caddy o Tailscale)\n", addr)
+	}
+	switch {
+	case mcp && pub != "":
+		fmt.Fprintf(&b, "  MCP:        %s/mcp/•••• (activo; la URL completa no se muestra)\n", pub)
+	case mcp:
+		b.WriteString("  MCP:        activo en /mcp/<secreto> (la URL completa no se muestra)\n")
+	default:
+		b.WriteString("  MCP:        desactivado: define MCP_SECRET\n")
+	}
+	b.WriteString("  Eventos:    /api/events (sincronización en vivo)\n")
+	if pub != "" {
+		fmt.Fprintf(&b, "  Conectar:   tasktui server connect %s\n", pub)
+	}
+	return b.String()
 }
 
 func main() {
@@ -78,7 +105,7 @@ func main() {
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
 	}()
-	fmt.Printf("tasktui-server %s escuchando en http://%s (base: %s)\n", core.Version, addr, path)
+	fmt.Print(banner(addr, path, secret != "", os.Getenv("PUBLIC_URL")))
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		fail("Error del servidor: %v", err)
 	}

@@ -21,16 +21,19 @@ func (m *model) View() string {
 	rightW := m.w - sideW
 
 	var listBox, detailBox []string
-	if rightW >= 120 {
-		dw := min(max(rightW*2/5, 44), 70)
-		listBox = m.drawList(rightW-dw, mainH)
-		detailBox = m.drawDetail(dw, mainH)
-	} else {
-		lines := 0
-		if t := m.selected(); t != nil {
-			lines = len(m.detailLines(t, rightW-2))
+	if m.inDetail() {
+		listBox = m.drawFull(m.w, mainH)
+		frame := append(listBox, fit(m.statusLine(), m.w))
+		if m.mode == modeInput {
+			frame = m.drawInput(frame)
 		}
-		dh := min(max(lines+2, 6), max(mainH/2, 3))
+		return strings.Join(frame, "\n")
+	}
+	dw, dh := m.detailDims()
+	if rightW >= 120 {
+		listBox = m.drawList(rightW-dw, mainH)
+		detailBox = m.drawDetail(dw, dh)
+	} else {
 		listBox = m.drawList(rightW, mainH-dh)
 		detailBox = m.drawDetail(rightW, dh)
 	}
@@ -63,6 +66,67 @@ func (m *model) View() string {
 		frame = m.drawHelp(frame)
 	}
 	return strings.Join(frame, "\n")
+}
+
+// inDetail indica que se muestra el detalle a pantalla completa (también
+// mientras se escribe una nota abierta desde él).
+func (m *model) inDetail() bool {
+	return m.mode == modeDetail || (m.mode == modeInput && m.fromDet)
+}
+
+// detailDims son el ancho y alto (con marco) del panel Detalle en la
+// disposición actual.
+func (m *model) detailDims() (w, h int) {
+	mainH := m.h - 1
+	rightW := m.w - min(m.w/3, 26)
+	if rightW >= 120 {
+		return min(max(rightW*2/5, 44), 70), mainH
+	}
+	lines := 0
+	if t := m.selected(); t != nil {
+		lines = len(m.detailLines(t, rightW-2))
+	}
+	return rightW, min(max(lines+2, 6), max(mainH/2, 3))
+}
+
+// detailTotal es el número de líneas del detalle de la tarea seleccionada.
+func (m *model) detailTotal() int {
+	t := m.selected()
+	if t == nil {
+		return 0
+	}
+	w, _ := m.detailDims()
+	return len(m.detailLines(t, w-2))
+}
+
+// scrollTitle añade al título el indicador de contenido oculto.
+func scrollTitle(title string, off, total, vis int) string {
+	above, below := off, total-vis-off
+	switch {
+	case above > 0 && below > 0:
+		return fmt.Sprintf("%s · ▲ %d ▼ %d", title, above, below)
+	case below > 0:
+		return fmt.Sprintf("%s · ▼ %d más", title, below)
+	case above > 0:
+		return fmt.Sprintf("%s · ▲ %d antes", title, above)
+	}
+	return title
+}
+
+// drawFull dibuja el detalle de la tarea a pantalla completa.
+func (m *model) drawFull(w, h int) []string {
+	t := m.selected()
+	if t == nil {
+		return box("Detalle", w, h, nil, true)
+	}
+	lines := m.detailLines(t, w-2)
+	vis := max(h-2, 1)
+	off := clampScroll(m.fScroll, len(lines), vis)
+	title := scrollTitle("Detalle", off, len(lines), vis)
+	if len(lines) > vis {
+		title += fmt.Sprintf(" · %d-%d/%d", off+1, min(off+vis, len(lines)), len(lines))
+	}
+	return box(title, w, h, lines[off:min(off+vis, len(lines))], true)
 }
 
 // ---------- barra lateral ----------
@@ -441,7 +505,10 @@ func (m *model) drawDetail(w, h int) []string {
 		empty := append(make([]string, max((h-2)/3, 1)), center(st("Elige una tarea para ver su detalle", dimC, false, false, false), w-2))
 		return box("Detalle", w, h, empty, false)
 	}
-	return box("Detalle", w, h, m.detailLines(t, w-2), false)
+	lines := m.detailLines(t, w-2)
+	vis := max(h-2, 1)
+	off := clampScroll(m.dScroll, len(lines), vis)
+	return box(scrollTitle("Detalle", off, len(lines), vis), w, h, lines[off:min(off+vis, len(lines))], false)
 }
 
 // detailLines es el detalle de la tarea: encabezado, campos con etiqueta,
@@ -558,23 +625,34 @@ func (m *model) statusLine() string {
 		}
 	case modeHelp:
 		name, bg = "AYUDA", magentaC
+	case modeDetail:
+		name, bg = "DETALLE", blueC
 	}
 	left := pill(name, bg) + " "
 	where := "▤ local"
 	whereC := dimC
 	if m.store.Dir() == "" {
-		where = "☁ remoto"
-		if m.store.Notice() != "" {
+		where = "☁ remoto · " + m.syncAge()
+		switch {
+		case m.syncErr != "":
+			where, whereC = "☁ sin conexión", redC
+		case m.store.Notice() != "":
 			where, whereC = "⚠ sin conexión", yellowC
 		}
 	}
 	right := st(where, whereC, false, false, false) + st("  "+strings.SplitN(core.Long(m.today, m.today), " · ", 2)[0]+" ", hintC, false, false, false)
 	mid := ""
-	if m.msg != "" {
+	if m.syncing && m.syncManual {
+		mid = st("↻ sincronizando…", yellowC, false, false, false)
+	} else if m.msg != "" {
 		mid = st(m.msg, yellowC, false, false, false)
 	} else {
 		hints := [][2]string{{"a", "añadir"}, {"x", "completar"}, {"e", "editar"}, {"s", "fecha"}, {"i", "descripción"},
-			{"n", "nota"}, {"d", "borrar"}, {"/", "buscar"}, {"?", "ayuda"}}
+			{"n", "nota"}, {"o", "detalle"}, {"d", "borrar"}, {"r", "sincronizar"}, {"/", "buscar"}, {"?", "ayuda"}}
+		if m.mode == modeDetail {
+			hints = [][2]string{{"j/k", "desplazar"}, {"ctrl+d/u", "media página"}, {"g/G", "inicio/final"},
+				{"n", "nota"}, {"i", "descripción"}, {"r", "sincronizar"}, {"esc", "cerrar"}}
+		}
 		// Solo los atajos que caben enteros (y dejando sitio a la derecha si se puede).
 		limit := m.w - width(left) - width(right) - 2
 		if limit < 30 {
@@ -738,6 +816,9 @@ func (m *model) drawHelp(frame []string) []string {
 		{"h / l  Tab", "barra lateral ↔ lista"},
 		{"gi gt gu ga", "ir a Inbox · Hoy · Próximos · Todas"},
 		{"gg / G", "inicio / final"},
+		{"J / K", "desplazar el panel Detalle (1 línea)"},
+		{"ctrl+d / ctrl+u", "Detalle: media página (o PgDn / PgUp)"},
+		{"o", "abrir el detalle a pantalla completa (j/k, g/G, esc)"},
 		{"/  Esc", "buscar · limpiar búsqueda"},
 		{"H", "mostrar/ocultar completadas"},
 		{"", ""},
@@ -753,7 +834,7 @@ func (m *model) drawHelp(frame []string) []string {
 		{"1 2 3 4", "prioridad"},
 		{"d", "eliminar (en el panel de proyectos: el proyecto)"},
 		{"u", "deshacer"},
-		{"r", "recargar desde disco"},
+		{"r", "sincronizar con el servidor (en local: recargar de disco); también solo cada 10 s"},
 		{"q", "salir"},
 	}
 	var lines []string
@@ -763,7 +844,7 @@ func (m *model) drawHelp(frame []string) []string {
 		} else if k[1] == "" {
 			lines = append(lines, st(" "+k[0], accent, true, false, false)+" "+rule(68-runewidth.StringWidth(k[0])))
 		} else {
-			lines = append(lines, st(fmt.Sprintf("   %-14s", k[0]), yellowC, true, false, false)+st(k[1], grayC, false, false, false))
+			lines = append(lines, st(fmt.Sprintf("   %-16s", k[0]), yellowC, true, false, false)+st(k[1], grayC, false, false, false))
 		}
 	}
 	w, h := min(74, m.w), min(len(lines)+2, m.h)

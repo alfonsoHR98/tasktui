@@ -2,6 +2,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -57,6 +58,7 @@ const (
 	modeInput
 	modeConfirm
 	modeHelp
+	modeDetail // detalle de la tarea a pantalla completa
 )
 
 type model struct {
@@ -73,6 +75,10 @@ type model struct {
 	sel      int
 	selID    string
 	scroll   int
+	dScroll  int    // primera línea visible del panel Detalle
+	dID      string // tarea a la que pertenece dScroll
+	fScroll  int    // primera línea visible del detalle a pantalla completa
+	fromDet  bool   // la captura se abrió desde el detalle a pantalla completa
 
 	focus    focus
 	mode     mode
@@ -85,12 +91,32 @@ type model struct {
 	msg      string
 	pendingG bool
 	sugg     int
-	undo     []store.Snapshot
-	lastKey  time.Time
+	undo     []undoEntry
 	quitting bool
+
+	// Sincronización con el almacén (en remoto, la red va fuera del hilo de la UI).
+	syncing    bool      // hay una sincronización en curso
+	syncManual bool      // la en curso la pidió el usuario con «r»
+	syncGen    int       // se incrementa con cada mutación: descarta lecturas viejas
+	lastSync   time.Time // última sincronización correcta
+	syncErr    string    // motivo corto del último fallo ("" si la última fue bien)
 }
 
+// undoEntry guarda el estado antes y después de una acción para deshacer solo eso.
+type undoEntry struct{ before, after store.Snapshot }
+
+// syncInterval es cada cuánto se sincroniza solo.
+const syncInterval = 10 * time.Second
+
 type tickMsg time.Time
+
+// syncedMsg es el resultado de una sincronización.
+type syncedMsg struct {
+	data   store.Fetched
+	err    error
+	manual bool
+	gen    int
+}
 
 // descMsg llega al terminar de editar la descripción en $EDITOR.
 type descMsg struct {
@@ -102,20 +128,119 @@ type descMsg struct {
 func Run(s store.Store) error {
 	applyTheme(store.Theme())
 	m := newModel(s)
-	_, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
+	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithReportFocus()).Run()
 	return err
 }
 
 func newModel(s store.Store) *model {
-	m := &model{store: s, today: core.Today(), view: core.View{Kind: core.ViewToday}, focus: focusList, lastKey: time.Now()}
+	m := &model{store: s, today: core.Today(), view: core.View{Kind: core.ViewToday}, focus: focusList, lastSync: time.Now()}
 	m.refresh()
 	m.msg = s.Notice()
 	return m
 }
 
-func tick() tea.Cmd { return tea.Tick(30*time.Second, func(t time.Time) tea.Msg { return tickMsg(t) }) }
+func tick() tea.Cmd { return tea.Tick(syncInterval, func(t time.Time) tea.Msg { return tickMsg(t) }) }
 
 func (m *model) Init() tea.Cmd { return tick() }
+
+// ---------- sincronización ----------
+
+// sync lanza una sincronización. Con un almacén remoto la descarga va en un
+// tea.Cmd (fuera del hilo de Update); en local se recarga de disco aquí mismo.
+// Si ya hay una en curso no lanza otra (salvo para marcarla como manual).
+func (m *model) sync(manual bool) tea.Cmd {
+	if m.syncing {
+		if manual {
+			m.syncManual = true
+		}
+		return nil
+	}
+	f, ok := m.store.(store.Fetcher)
+	if !ok {
+		err := m.store.Reload()
+		m.finishSync(syncedMsg{err: err, manual: manual, gen: m.syncGen}, true)
+		return nil
+	}
+	m.syncing, m.syncManual = true, manual
+	gen := m.syncGen
+	return func() tea.Msg {
+		data, err := f.Fetch()
+		return syncedMsg{data: data, err: err, manual: manual, gen: gen}
+	}
+}
+
+// shortErr resume un error de red en pocas palabras para la barra.
+func shortErr(err error) string {
+	var ne *store.NetError
+	s := err.Error()
+	switch {
+	case strings.Contains(s, "timeout") || strings.Contains(s, "deadline"):
+		return "tiempo agotado"
+	case errors.As(err, &ne):
+		return "no responde el servidor"
+	}
+	return truncate(s, 40)
+}
+
+// finishSync aplica el resultado de una sincronización (en el hilo de la UI).
+func (m *model) finishSync(msg syncedMsg, local bool) {
+	if !local {
+		m.syncing = false
+		if msg.gen != m.syncGen && msg.err == nil {
+			return // hubo una mutación mientras tanto: esta lectura ya es vieja
+		}
+	}
+	manual := msg.manual || m.syncManual
+	m.syncManual = false
+	if local && msg.err != nil {
+		m.msg = "Error: " + msg.err.Error()
+		return
+	}
+	if msg.err != nil {
+		first := m.syncErr == ""
+		m.syncErr = shortErr(msg.err)
+		if manual || first {
+			m.msg = "⚠ sin conexión: " + m.syncErr
+		}
+		return
+	}
+	changed := true
+	if f, ok := m.store.(store.Fetcher); ok && !local {
+		changed = f.Apply(msg.data)
+	}
+	recovered := m.syncErr != ""
+	m.syncErr, m.lastSync = "", time.Now()
+	if changed || m.today != core.Today() {
+		m.refresh()
+	}
+	switch {
+	case local && manual:
+		m.msg = "Recargado"
+	case manual && changed:
+		m.msg = "✓ sincronizado"
+	case manual:
+		m.msg = "✓ sin cambios"
+	case recovered:
+		m.msg = "✓ conexión recuperada"
+	}
+}
+
+// syncAge es la antigüedad de la última sincronización, para la barra.
+func (m *model) syncAge() string {
+	d := time.Since(m.lastSync)
+	switch {
+	case d < 3*time.Second:
+		return "ahora"
+	case d < time.Minute:
+		return fmt.Sprintf("hace %ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("hace %dm", int(d.Minutes()))
+	}
+	return fmt.Sprintf("hace %dh", int(d.Hours()))
+}
+
+// autoSyncOK: se sincroniza solo salvo mientras el usuario escribe o confirma.
+func (m *model) autoSyncOK() bool { return m.mode == modeNormal || m.mode == modeDetail }
 
 // ---------- estado ----------
 
@@ -142,6 +267,10 @@ func (m *model) syncSel() {
 	m.selID = ""
 	if t := m.selected(); t != nil && t.ID != nil {
 		m.selID = *t.ID
+	}
+	// Al cambiar de tarea, el detalle vuelve al principio.
+	if m.selID != m.dID {
+		m.dID, m.dScroll, m.fScroll = m.selID, 0, 0
 	}
 }
 
@@ -215,7 +344,7 @@ func (m *model) refresh() {
 
 func (m *model) setView(v core.View) {
 	m.view = v
-	m.sel, m.selID, m.scroll = 0, "", 0
+	m.sel, m.selID, m.scroll, m.dScroll, m.fScroll = 0, "", 0, 0, 0
 	m.refresh()
 }
 
@@ -256,12 +385,13 @@ func (m *model) mutate(f func(s store.Store) (string, string, error)) {
 		return
 	}
 	snap, snapErr := m.store.Snapshot()
+	m.syncGen++ // cualquier lectura en vuelo queda obsoleta
 	msg, sel, err := f(m.store)
 	if err != nil {
 		m.msg = "Error: " + err.Error()
 	} else {
-		if snapErr == nil {
-			m.undo = append(m.undo, snap)
+		if after, aerr := m.store.Snapshot(); snapErr == nil && aerr == nil {
+			m.undo = append(m.undo, undoEntry{snap, after})
 			if len(m.undo) > 50 {
 				m.undo = m.undo[1:]
 			}
@@ -378,16 +508,20 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 	case tickMsg:
-		// Sin actividad: recarga por si hubo cambios desde el celular.
-		if time.Since(m.lastKey) >= 30*time.Second {
-			_ = m.store.Reload()
-			m.refresh()
+		// Siempre (sin depender de la actividad): trae lo que cambió fuera, p. ej. por MCP.
+		if m.autoSyncOK() {
+			return m, tea.Batch(tick(), m.sync(false))
 		}
 		return m, tick()
+	case tea.FocusMsg:
+		if m.autoSyncOK() {
+			return m, m.sync(false)
+		}
+	case syncedMsg:
+		m.finishSync(msg, false)
 	case descMsg:
 		return m, m.finishDescription(msg)
 	case tea.KeyMsg:
-		m.lastKey = time.Now()
 		cmd := m.onKey(msg)
 		if m.quitting {
 			return m, tea.Quit
@@ -429,6 +563,8 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		}
 	case modeInput:
 		return m.onInputKey(k)
+	case modeDetail:
+		return m.onDetailKey(k)
 	default:
 		return m.onNormalKey(k)
 	}
@@ -442,9 +578,9 @@ func (m *model) onInputKey(k tea.KeyMsg) tea.Cmd {
 			m.query = ""
 			m.refresh()
 		}
-		m.mode = modeNormal
+		m.closeInput()
 	case tea.KeyEnter:
-		m.mode = modeNormal
+		m.closeInput()
 		m.submit()
 	case tea.KeyTab:
 		m.acceptCompletion()
@@ -509,6 +645,14 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 		} else {
 			m.focus = focusSide
 		}
+	case "J", "ctrl+d", "pgdown":
+		m.scrollDetail(1, key != "J", 1)
+	case "K", "ctrl+u", "pgup":
+		m.scrollDetail(1, key != "K", -1)
+	case "o":
+		if m.selected() != nil {
+			m.mode, m.fScroll = modeDetail, 0
+		}
 	case "h", "left":
 		m.focus = focusSide
 	case "l", "right", "enter":
@@ -542,11 +686,22 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 		m.refresh()
 	case "u":
 		if n := len(m.undo); n > 0 {
-			snap := m.undo[n-1]
+			e := m.undo[n-1]
 			m.undo = m.undo[:n-1]
-			if err := m.store.Restore(snap); err != nil {
-				m.msg = "Error: " + err.Error()
+			m.syncGen++
+			var skipped int
+			var err error
+			if u, ok := m.store.(store.Undoer); ok {
+				skipped, err = u.Undo(e.before, e.after)
 			} else {
+				err = m.store.Restore(e.before)
+			}
+			switch {
+			case err != nil:
+				m.msg = "Error: " + err.Error()
+			case skipped > 0:
+				m.msg = fmt.Sprintf("Deshecho (omití %d modificadas por otro)", skipped)
+			default:
 				m.msg = "Deshecho"
 			}
 			m.refresh()
@@ -564,15 +719,82 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return m.onTaskKey(key)
 	case "r":
-		if err := m.store.Reload(); err != nil {
-			m.msg = "Error: " + err.Error()
-		} else {
-			m.msg = "Recargado"
-		}
-		m.refresh()
+		return m.sync(true)
 	default:
 		return m.onTaskKey(key)
 	}
+	return nil
+}
+
+// closeInput cierra la captura y vuelve al modo desde el que se abrió.
+func (m *model) closeInput() {
+	m.mode = modeNormal
+	if m.fromDet {
+		m.mode, m.fromDet = modeDetail, false
+	}
+}
+
+// scrollDetail desplaza el panel Detalle: lines líneas, o media página si
+// half es verdadero; dir es +1 (bajar) o -1 (subir).
+func (m *model) scrollDetail(lines int, half bool, dir int) {
+	_, h := m.detailDims()
+	total, vis := m.detailTotal(), max(h-2, 1)
+	if half {
+		lines = max(vis/2, 1)
+	}
+	m.dScroll = clampScroll(clampScroll(m.dScroll, total, vis)+dir*lines, total, vis)
+}
+
+// clampScroll acota el desplazamiento a [0, max(total-vis, 0)].
+func clampScroll(s, total, vis int) int {
+	return min(max(s, 0), max(total-vis, 0))
+}
+
+// onDetailKey: teclas del detalle a pantalla completa.
+func (m *model) onDetailKey(k tea.KeyMsg) tea.Cmd {
+	t := m.selected()
+	if t == nil {
+		m.mode = modeNormal
+		return nil
+	}
+	total, vis := len(m.detailLines(t, m.w-2)), max(m.h-1-2, 1)
+	cur := clampScroll(m.fScroll, total, vis)
+	key := k.String()
+	switch key {
+	case "esc", "q", "o":
+		m.mode = modeNormal
+		return nil
+	case "r":
+		return m.sync(true)
+	case "j", "down":
+		cur++
+	case "k", "up":
+		cur--
+	case "ctrl+d":
+		cur += max(vis/2, 1)
+	case "ctrl+u":
+		cur -= max(vis/2, 1)
+	case "pgdown", " ", "space":
+		cur += max(vis-1, 1)
+	case "pgup":
+		cur -= max(vis-1, 1)
+	case "g", "home":
+		cur = 0
+	case "G", "end":
+		cur = total
+	case "n", "i":
+		if t.ID == nil {
+			m.msg = "Tarea completada sin id: edítala desde Obsidian"
+			return nil
+		}
+		if key == "i" {
+			return m.editDescription(*t.ID, t.Description)
+		}
+		m.fromDet = true
+		m.openInput(inNote, *t.ID, "")
+		return nil
+	}
+	m.fScroll = clampScroll(cur, total, vis)
 	return nil
 }
 

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -198,4 +199,100 @@ func TestCapturas(t *testing.T) {
 	shot("estrecha", 84, 30, "j")
 	shot("vacia", 150, 34, "/", "zzz", "enter")
 	shot("lateral", 150, 34, "h", "j", "j", "j", "j")
+}
+
+// modeloConNotas crea una tarea con muchas notas y la deja seleccionada.
+func modeloConNotas(t *testing.T, w, h, n int) *model {
+	t.Helper()
+	m := newTestModel(t, w, h)
+	id := m.selID
+	if id == "" {
+		t.Fatal("sin tarea seleccionada")
+	}
+	for i := 1; i <= n; i++ {
+		if err := m.store.AddNote(id, fmt.Sprintf("nota número %02d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.refresh()
+	return m
+}
+
+// ultimaNota es el texto de la última nota de la tarea seleccionada.
+func ultimaNota(m *model) string {
+	n := m.selected().Notes
+	return n[len(n)-1].Text
+}
+
+func TestDetalleScroll(t *testing.T) {
+	for _, w := range []int{130, 90} {
+		m := modeloConNotas(t, w, 30, 40)
+		last := ultimaNota(m)
+		if out := screen(m); strings.Contains(out, last) || !strings.Contains(out, "más") {
+			t.Fatalf("w=%d: no debería verse la última nota y sí el indicador:\n%s", w, out)
+		}
+		for i := 0; i < 40 && !strings.Contains(screen(m), last); i++ {
+			m.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
+		}
+		if !strings.Contains(screen(m), last) {
+			t.Fatalf("w=%d: ctrl+d no llegó a la última nota", w)
+		}
+		for i := 0; i < 200; i++ {
+			key(m, "K")
+		}
+		if m.dScroll != 0 {
+			t.Errorf("w=%d: dScroll = %d, quería 0", w, m.dScroll)
+		}
+		for i := 0; i < 200; i++ {
+			key(m, "J")
+		}
+		if !strings.Contains(screen(m), last) {
+			t.Errorf("w=%d: J no llegó a la última nota", w)
+		}
+		// Cambiar de tarea reinicia el desplazamiento.
+		if m.dScroll == 0 {
+			t.Fatalf("w=%d: dScroll debería ser > 0", w)
+		}
+		key(m, "g")
+		key(m, "a") // ga: cambia de vista y de tarea
+		if m.dScroll != 0 {
+			t.Errorf("w=%d: dScroll tras cambiar de tarea = %d", w, m.dScroll)
+		}
+	}
+}
+
+func TestDetallePantallaCompleta(t *testing.T) {
+	m := modeloConNotas(t, 100, 20, 40)
+	key(m, "o")
+	if m.mode != modeDetail {
+		t.Fatal("o debería abrir el detalle")
+	}
+	if out := screen(m); strings.Contains(out, ultimaNota(m)) || !strings.Contains(out, "1-") {
+		t.Fatalf("pantalla completa inicial incorrecta:\n%s", out)
+	}
+	key(m, "G")
+	if out := screen(m); !strings.Contains(out, ultimaNota(m)) {
+		t.Fatalf("G debería mostrar el final:\n%s", out)
+	}
+	key(m, "g")
+	key(m, "j")
+	if m.fScroll != 1 {
+		t.Errorf("fScroll = %d, quería 1", m.fScroll)
+	}
+	key(m, "esc")
+	if m.mode != modeNormal {
+		t.Error("esc debería cerrar el detalle")
+	}
+	// Nota desde el detalle: se vuelve a él.
+	key(m, "o")
+	key(m, "n")
+	typeText(m, "hola")
+	key(m, "enter")
+	if m.mode != modeDetail {
+		t.Errorf("tras la nota se esperaba modeDetail, hay %v", m.mode)
+	}
+	key(m, "q")
+	if m.mode != modeNormal || m.quitting {
+		t.Error("q en el detalle solo debe cerrarlo")
+	}
 }

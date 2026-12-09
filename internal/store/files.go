@@ -466,6 +466,47 @@ func (s *FileStore) AddNote(id, text string) error {
 	return s.write(p.A)
 }
 
+// EditNote cambia el texto de la nota n (1-based); conserva su fecha. Actualiza el
+// archivo y la tarea en memoria (Update reescribe el bloque y deja la tarea al día).
+func (s *FileStore) EditNote(id string, n int, text string) error {
+	text = oneLine(text)
+	if text == "" {
+		return errors.New("La nota está vacía")
+	}
+	if err := s.checkNote(id, n); err != nil {
+		return err
+	}
+	return s.Update(id, func(t *core.Task) { t.Notes[n-1].Text = text })
+}
+
+// DeleteNote elimina la nota n (1-based) del archivo y de la memoria.
+func (s *FileStore) DeleteNote(id string, n int) error {
+	if err := s.checkNote(id, n); err != nil {
+		return err
+	}
+	return s.Update(id, func(t *core.Task) {
+		t.Notes = append(t.Notes[:n-1:n-1], t.Notes[n:]...)
+	})
+}
+
+// checkNote recarga y valida que la tarea exista y tenga la nota n.
+func (s *FileStore) checkNote(id string, n int) error {
+	if err := s.Reload(); err != nil {
+		return err
+	}
+	p, err := s.findOrErr(id)
+	if err != nil {
+		return err
+	}
+	if k := len(s.TaskAt(p).Notes); n < 1 || n > k {
+		return fmt.Errorf("La tarea %s no tiene la nota %d (tiene %d)", id, n, k)
+	}
+	return nil
+}
+
+// oneLine deja el texto de una nota en una sola línea (una nota es una línea del .md).
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
 func (s *FileStore) setTask(p Pos, t *core.Task) {
 	s.docs[p.A].lines[p.B] = line{task: t}
 }

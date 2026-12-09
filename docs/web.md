@@ -10,7 +10,14 @@ guarda solo en ese navegador; «Cerrar sesión» en el menú `⋯` lo borra.
   proyecto, las tareas nuevas van a ese proyecto.
 - Toca el círculo para completar (con «Deshacer», también en las recurrentes).
   Toca la tarea para ver el detalle: cambiar fecha con botones o con captura
-  rápida, editar la descripción, añadir notas con fecha y eliminar.
+  rápida, editar la descripción, añadir notas con fecha y eliminar. Cada nota
+  va numerada y tiene `✎` (editar en el sitio) y `✕` (borrar; toca otra vez para
+  confirmar).
+- **En vivo:** la lista se recarga sola cuando alguien cambia algo (otro
+  dispositivo, la TUI o el MCP de Claude) mediante `/api/events` (Server-Sent
+  Events, autenticado con el mismo token). Se pausa cuando la pestaña está oculta y
+  se reanuda al volver. Con un servidor sin ese endpoint (el Worker antiguo) se
+  recarga al volver a la app, como antes.
 - Sin conexión muestra la última copia de cada vista (solo lectura).
 - **iPhone:** ábrela en Safari → Compartir → «Agregar a pantalla de inicio».
   Se abre como app, sin barra del navegador.

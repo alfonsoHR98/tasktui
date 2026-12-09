@@ -2,6 +2,7 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -49,6 +50,7 @@ const (
 	inSchedule
 	inNote
 	inSearch
+	inEditNote // editar la nota m.inNoteN de la tarea inID
 )
 
 type mode int
@@ -79,6 +81,10 @@ type model struct {
 	dID      string // tarea a la que pertenece dScroll
 	fScroll  int    // primera línea visible del detalle a pantalla completa
 	fromDet  bool   // la captura se abrió desde el detalle a pantalla completa
+	noteSel  int    // nota elegida en el detalle a pantalla completa (1-based, 0 = ninguna)
+	inNoteN  int    // número de la nota que se edita (inEditNote)
+	confNote int    // número de la nota a borrar en Confirm (0 = no es una nota)
+	confDet  bool   // la confirmación se abrió desde el detalle a pantalla completa
 
 	focus    focus
 	mode     mode
@@ -100,6 +106,12 @@ type model struct {
 	syncGen    int       // se incrementa con cada mutación: descarta lecturas viejas
 	lastSync   time.Time // última sincronización correcta
 	syncErr    string    // motivo corto del último fallo ("" si la última fue bien)
+	pending    bool      // llegó un cambio en vivo durante una sync o escritura: repetir al terminar
+
+	// Conexión en vivo (solo con un almacén que implemente store.Watcher).
+	live       *store.Live
+	liveCancel context.CancelFunc
+	liveSeen   uint64 // cambios en vivo ya atendidos
 }
 
 // undoEntry guarda el estado antes y después de una acción para deshacer solo eso.
@@ -108,7 +120,16 @@ type undoEntry struct{ before, after store.Snapshot }
 // syncInterval es cada cuánto se sincroniza solo.
 const syncInterval = 10 * time.Second
 
+// liveBackup es cada cuánto se sincroniza de respaldo cuando la conexión en vivo
+// está activa (el tick sigue siendo de syncInterval, pero se omite si hubo una
+// sincronización hace menos de esto).
+const liveBackup = 60 * time.Second
+
 type tickMsg time.Time
+
+// liveMsg avisa de que la conexión en vivo señalizó algo (cambio o cambio de
+// estado). closed indica que la escucha terminó.
+type liveMsg struct{ closed bool }
 
 // syncedMsg es el resultado de una sincronización.
 type syncedMsg struct {
@@ -128,6 +149,7 @@ type descMsg struct {
 func Run(s store.Store) error {
 	applyTheme(store.Theme())
 	m := newModel(s)
+	defer m.stopLive()
 	_, err := tea.NewProgram(m, tea.WithAltScreen(), tea.WithReportFocus()).Run()
 	return err
 }
@@ -141,7 +163,62 @@ func newModel(s store.Store) *model {
 
 func tick() tea.Cmd { return tea.Tick(syncInterval, func(t time.Time) tea.Msg { return tickMsg(t) }) }
 
-func (m *model) Init() tea.Cmd { return tick() }
+func (m *model) Init() tea.Cmd { return tea.Batch(tick(), m.startLive()) }
+
+// ---------- conexión en vivo ----------
+
+// startLive arranca la escucha de cambios si el almacén la ofrece.
+func (m *model) startLive() tea.Cmd {
+	w, ok := m.store.(store.Watcher)
+	if !ok || m.live != nil {
+		return nil
+	}
+	var ctx context.Context
+	ctx, m.liveCancel = context.WithCancel(context.Background())
+	m.live = w.Watch(ctx)
+	return waitLive(m.live)
+}
+
+// stopLive cierra la conexión en vivo.
+func (m *model) stopLive() {
+	if m.liveCancel != nil {
+		m.liveCancel()
+	}
+}
+
+// waitLive espera la siguiente señal de la conexión en vivo.
+func waitLive(l *store.Live) tea.Cmd {
+	return func() tea.Msg {
+		_, ok := <-l.C
+		return liveMsg{closed: !ok}
+	}
+}
+
+// liveOn indica que la conexión en vivo está activa.
+func (m *model) liveOn() bool { return m.live != nil && m.live.Connected() }
+
+// onLive atiende una señal en vivo: si hubo cambios, sincroniza (o lo deja
+// pendiente si ya hay una descarga en curso o el usuario está escribiendo).
+func (m *model) onLive(msg liveMsg) tea.Cmd {
+	if msg.closed {
+		return nil // sin eventos (servidor viejo) o cerrada: queda el sondeo de siempre
+	}
+	cmd := waitLive(m.live)
+	if n := m.live.Changes(); n != m.liveSeen {
+		m.liveSeen = n
+		m.pending = true
+	}
+	return tea.Batch(cmd, m.flushPending())
+}
+
+// flushPending lanza la sincronización pendiente si ya se puede.
+func (m *model) flushPending() tea.Cmd {
+	if !m.pending || m.syncing || !m.autoSyncOK() {
+		return nil
+	}
+	m.pending = false
+	return m.sync(false)
+}
 
 // ---------- sincronización ----------
 
@@ -270,7 +347,7 @@ func (m *model) syncSel() {
 	}
 	// Al cambiar de tarea, el detalle vuelve al principio.
 	if m.selID != m.dID {
-		m.dID, m.dScroll, m.fScroll = m.selID, 0, 0
+		m.dID, m.dScroll, m.fScroll, m.noteSel = m.selID, 0, 0, 0
 	}
 }
 
@@ -510,6 +587,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		// Siempre (sin depender de la actividad): trae lo que cambió fuera, p. ej. por MCP.
 		if m.autoSyncOK() {
+			// Con la conexión en vivo solo se sincroniza de respaldo si lleva rato sin hacerlo.
+			if m.liveOn() && time.Since(m.lastSync) < liveBackup {
+				return m, tick()
+			}
 			return m, tea.Batch(tick(), m.sync(false))
 		}
 		return m, tick()
@@ -519,6 +600,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case syncedMsg:
 		m.finishSync(msg, false)
+		return m, m.flushPending()
+	case liveMsg:
+		return m, m.onLive(msg)
 	case descMsg:
 		return m, m.finishDescription(msg)
 	case tea.KeyMsg:
@@ -526,7 +610,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.quitting {
 			return m, tea.Quit
 		}
-		return m, cmd
+		return m, tea.Batch(cmd, m.flushPending())
 	}
 	return m, nil
 }
@@ -540,9 +624,21 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	case modeHelp:
 		m.mode = modeNormal
 	case modeConfirm:
-		id, proj := m.inID, m.inProj
-		m.mode, m.inProj = modeNormal, ""
+		id, proj, note, det := m.inID, m.inProj, m.confNote, m.confDet
+		m.mode, m.inProj, m.confNote, m.confDet = modeNormal, "", 0, false
+		if det {
+			m.mode = modeDetail
+		}
 		if k.String() == "y" || k.String() == "Y" {
+			if note > 0 {
+				m.mutate(func(s store.Store) (string, string, error) {
+					return fmt.Sprintf("Nota %d borrada · u deshace", note), "", s.DeleteNote(id, note)
+				})
+				if t := m.selected(); t != nil && m.noteSel > len(t.Notes) {
+					m.noteSel = len(t.Notes)
+				}
+				return nil
+			}
 			if proj != "" {
 				m.mutate(func(s store.Store) (string, string, error) {
 					n, err := s.DeleteProject(proj)
@@ -651,7 +747,7 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 		m.scrollDetail(1, key != "K", -1)
 	case "o":
 		if m.selected() != nil {
-			m.mode, m.fScroll = modeDetail, 0
+			m.mode, m.fScroll, m.noteSel = modeDetail, 0, 0
 		}
 	case "h", "left":
 		m.focus = focusSide
@@ -757,10 +853,49 @@ func (m *model) onDetailKey(k tea.KeyMsg) tea.Cmd {
 		m.mode = modeNormal
 		return nil
 	}
-	total, vis := len(m.detailLines(t, m.w-2)), max(m.h-1-2, 1)
+	m.msg = ""
+	sel := m.noteSelFor(t)
+	lines, spans := m.detailView(t, m.w-2, sel)
+	total, vis := len(lines), max(m.h-1-2, 1)
 	cur := clampScroll(m.fScroll, total, vis)
 	key := k.String()
 	switch key {
+	case "]", "tab", "[", "shift+tab":
+		if len(t.Notes) == 0 {
+			m.msg = "Esta tarea no tiene notas · n añade una"
+			return nil
+		}
+		if key == "]" || key == "tab" {
+			sel = min(sel+1, len(t.Notes))
+		} else {
+			sel = max(sel-1, 0)
+		}
+		m.noteSel = sel
+		if sel > 0 {
+			// Desplaza lo justo para que la nota quede a la vista.
+			_, spans = m.detailView(t, m.w-2, sel)
+			if a, b := spans[sel-1][0], spans[sel-1][1]; a < cur {
+				cur = a
+			} else if b > cur+vis {
+				cur = b - vis
+			}
+		}
+	case "e", "x", "d":
+		if sel == 0 {
+			m.msg = "] elegir nota"
+			return nil
+		}
+		if t.ID == nil {
+			m.msg = "Tarea completada sin id: edítala desde Obsidian"
+			return nil
+		}
+		if key == "e" {
+			m.fromDet, m.inNoteN = true, sel
+			m.openInput(inEditNote, *t.ID, t.Notes[sel-1].Text)
+		} else {
+			m.inID, m.confNote, m.confDet, m.mode = *t.ID, sel, true, modeConfirm
+		}
+		return nil
 	case "esc", "q", "o":
 		m.mode = modeNormal
 		return nil
@@ -911,6 +1046,15 @@ func (m *model) submit() {
 		m.mutate(func(s store.Store) (string, string, error) {
 			return "Nota añadida", "", s.AddNote(id, text)
 		})
+	case inEditNote:
+		if strings.TrimSpace(text) == "" {
+			m.msg = "La nota está vacía (x la borra)"
+			return
+		}
+		n := m.inNoteN
+		m.mutate(func(s store.Store) (string, string, error) {
+			return fmt.Sprintf("Nota %d guardada", n), "", s.EditNote(id, n, text)
+		})
 	case inSchedule:
 		if strings.TrimSpace(text) != "" && q.Due == nil && q.Deadline == nil {
 			m.msg = fmt.Sprintf("No entendí la fecha «%s»", text)
@@ -983,4 +1127,13 @@ func (m *model) finishDescription(d descMsg) tea.Cmd {
 		return "Descripción guardada", "", s.Update(d.id, func(t *core.Task) { t.Description = text })
 	})
 	return nil
+}
+
+// noteSelFor es la nota elegida en el detalle, acotada al número de notas de t
+// (pueden haber cambiado tras sincronizar).
+func (m *model) noteSelFor(t *core.Task) int {
+	if t == nil {
+		return 0
+	}
+	return min(max(m.noteSel, 0), len(t.Notes))
 }

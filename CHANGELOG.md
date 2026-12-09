@@ -20,6 +20,10 @@ Los cambios que nota quien usa tasktui. El formato sigue
   acción).
 
 ### Servidor
+- Eventos en tiempo real: `GET /api/events` (SSE) avisa con `change` tras cada
+  escritura, incluidas las del MCP; latido cada 20 s.
+- Editar y borrar notas: `PATCH` y `DELETE /api/tasks/:id/notes/:n` y las
+  herramientas MCP `edit_note` y `delete_note`.
 - Servidor Go: versión 0.3.1, a la par del Worker.
 - Vuelve el servidor para **Cloudflare Workers + D1** (Rust, en `worker/`), con
   las mismas correcciones y herramientas que el servidor en Go, incluida

@@ -114,3 +114,84 @@ func TestAddNoteActualizaMemoria(t *testing.T) {
 		}
 	}
 }
+
+func TestEditarYBorrarNotaEnArchivos(t *testing.T) {
+	dir := t.TempDir()
+	s, err := OpenFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := s.Add(core.NewTask("Tarea"), "casa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"uno", "dos", "tres"} {
+		if err := s.AddNote(id, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	textos := func(s *FileStore) []string {
+		p, _ := s.Find(id)
+		var out []string
+		for _, n := range s.TaskAt(p).Notes {
+			out = append(out, n.Text)
+		}
+		return out
+	}
+	if err := s.EditNote(id, 2, "DOS\neditada"); err != nil {
+		t.Fatal(err)
+	}
+	// Memoria al día sin recargar.
+	if got := textos(s); fmt.Sprint(got) != "[uno DOS editada tres]" {
+		t.Fatalf("memoria tras editar: %v", got)
+	}
+	p, _ := s.Find(id)
+	if s.TaskAt(p).Notes[1].Date == nil {
+		t.Error("editar debe conservar la fecha")
+	}
+	if err := s.DeleteNote(id, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := textos(s); fmt.Sprint(got) != "[DOS editada tres]" {
+		t.Fatalf("memoria tras borrar: %v", got)
+	}
+	// Persistencia: un almacén nuevo lee lo mismo.
+	s2, err := OpenFiles(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := textos(s2); fmt.Sprint(got) != "[DOS editada tres]" {
+		t.Fatalf("tras reabrir: %v", got)
+	}
+	for _, n := range []int{0, 4} {
+		if err := s.DeleteNote(id, n); err == nil {
+			t.Errorf("DeleteNote(%d) debe fallar", n)
+		}
+	}
+	if err := s.EditNote(id, 1, "  "); err == nil {
+		t.Error("texto vacío debe fallar")
+	}
+	if err := s.EditNote("zzzzz", 1, "x"); err == nil {
+		t.Error("tarea inexistente debe fallar")
+	}
+}
+
+func TestDeshacerBorradoDeNota(t *testing.T) {
+	s := tempStore(t)
+	id, _ := s.Add(core.NewTask("Tarea"), "casa")
+	_ = s.AddNote(id, "uno")
+	_ = s.AddNote(id, "dos")
+	before, _ := s.Snapshot()
+	if err := s.DeleteNote(id, 1); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := s.Snapshot()
+	skipped, err := s.Undo(before, after)
+	if err != nil || skipped != 0 {
+		t.Fatalf("deshacer: %d %v", skipped, err)
+	}
+	p, _ := s.Find(id)
+	if n := s.TaskAt(p).Notes; len(n) != 2 || n[0].Text != "uno" {
+		t.Errorf("notas tras deshacer: %+v", n)
+	}
+}

@@ -46,7 +46,14 @@ notas, `↻` se repite). El círculo toma el color de la prioridad y `◉` marca
 
 La barra de abajo dice en qué modo estás (`NORMAL`, `ESCRIBIR`, `BUSCAR`,
 `ELIMINAR`), los atajos principales y, a la derecha, dónde viven tus tareas
-(`▤ local`, `☁ remoto` o `⚠ sin conexión`).
+(`▤ local`, `☁ remoto · hace Ns`, `● en vivo` o `⚠ sin conexión`).
+
+Con un servidor propio la TUI se mantiene al día **en vivo**: el servidor avisa de
+cada cambio (hecho desde otro dispositivo, la web o el MCP de Claude) y la lista
+se recarga al instante; la barra muestra `● en vivo` y la sincronización de
+respaldo baja a una vez por minuto. Si la conexión se cae, vuelve a `☁ remoto` y
+a sondear cada 10 s. Con un servidor antiguo (el Worker de Cloudflare) no hay
+eventos y todo sigue como antes.
 
 ¿Solo quieres verla? `tasktui demo` la abre con tareas de ejemplo en una carpeta
 temporal, sin tocar las tuyas.
@@ -64,13 +71,29 @@ temporal, sin tocar las tuyas.
 | `s` | fecha, hora y límite (`mañana 18:00 limit 20/11`) · `t` para hoy |
 | `i` | editar la descripción en `$EDITOR` |
 | `n` | añadir una nota (con la fecha de hoy) |
+| `o` | abrir el detalle a pantalla completa (`j` `k`, `g` `G`, `Esc` para cerrar) |
 | `1`–`4` | prioridad |
 | `d` | eliminar la tarea (pide confirmación); con el foco en el panel y un proyecto seleccionado, elimina el proyecto y sus tareas (`u` lo deshace) |
 | `u` | deshacer (hasta 50 pasos) |
 | `/` · `Esc` | buscar · limpiar |
 | `H` | mostrar completadas |
-| `r` | recargar (también se recarga solo cada 30 s sin actividad) |
+| `r` | recargar (en remoto también se sincroniza solo: en vivo, o cada 10 s) |
 | `?` · `q` | ayuda · salir |
+
+### Notas: elegir, editar y borrar
+
+Las notas se numeran (`1 · hoy`) en el panel Detalle, en `tasktui show` y en la web.
+En el detalle a pantalla completa (`o`):
+
+| Tecla | Acción |
+|---|---|
+| `]` / `[` (o `Tab` / `Shift+Tab`) | elegir la nota siguiente / anterior (`[` en la primera quita la selección); la vista se desplaza hasta ella |
+| `e` | editar la nota elegida (se abre prellenada; `Enter` guarda, `Esc` cancela) |
+| `x` o `d` | borrarla, con confirmación (`y` / `n`) |
+| `n` | añadir una nota nueva |
+
+Sin nota elegida, `e` y `x` solo recuerdan `] elegir nota`. Editar conserva la
+fecha de la nota, y `u` deshace tanto la edición como el borrado.
 
 ## Tema de color
 
@@ -101,6 +124,8 @@ tasktui edit frlyy '{25/11}'               # cambia la fecha límite
 tasktui edit frlyy --no-date | --no-deadline
 tasktui describe frlyy Texto nuevo         # sin texto abre $EDITOR
 tasktui note frlyy Llamaron, sigue pendiente
+tasktui note frlyy --edit 2 Texto corregido   # cambia el texto de la nota 2 (conserva su fecha)
+tasktui note frlyy --rm 3                     # borra la nota 3 (los números salen de `show`)
 tasktui rm frlyy
 tasktui projects | labels
 tasktui projects rm <proyecto> [--yes]   # elimina el proyecto y sus tareas

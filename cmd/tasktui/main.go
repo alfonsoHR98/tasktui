@@ -228,11 +228,11 @@ func cmdShow(a *app) *cobra.Command {
 					fmt.Println(" ", l)
 				}
 			}
-			for _, n := range t.Notes {
+			for i, n := range t.Notes {
 				if n.Date != nil {
-					fmt.Printf("  › %s: %s\n", core.Rel(*n.Date, today), n.Text)
+					fmt.Printf("  › %d · %s: %s\n", i+1, core.Rel(*n.Date, today), n.Text)
 				} else {
-					fmt.Println("  ›", n.Text)
+					fmt.Printf("  › %d · %s\n", i+1, n.Text)
 				}
 			}
 			return nil
@@ -351,30 +351,61 @@ func cmdDescribe(a *app) *cobra.Command {
 }
 
 func cmdNote(a *app) *cobra.Command {
-	return &cobra.Command{
+	var edit, rm int
+	c := &cobra.Command{
 		Use:   "note <id> <texto…>",
 		Short: "Añade una nota con la fecha de hoy: tasktui note a1b2c Llamó, sigue pendiente",
-		Args:  cobra.MinimumNArgs(2),
-		RunE: func(_ *cobra.Command, args []string) error {
+		Long: `Añade, edita o borra notas de una tarea. Las notas se numeran desde 1 (el mismo
+número que muestran la TUI y «tasktui show»).
+
+  tasktui note a1b2c Llamó, sigue pendiente     añade una nota
+  tasktui note a1b2c --edit 2 Texto corregido   cambia el texto de la nota 2
+  tasktui note a1b2c --rm 3                     borra la nota 3`,
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			editing, removing := cmd.Flags().Changed("edit"), cmd.Flags().Changed("rm")
+			text := strings.Join(args[1:], " ")
+			switch {
+			case editing && removing:
+				return errors.New("Usa --edit o --rm, no los dos")
+			case removing && text != "":
+				return errors.New("--rm no lleva texto")
+			case editing && strings.TrimSpace(text) == "":
+				return errors.New("Falta el texto nuevo: tasktui note <id> --edit N texto")
+			case !editing && !removing && strings.TrimSpace(text) == "":
+				return errors.New("Falta el texto de la nota")
+			}
 			s, err := a.open()
 			if err != nil {
 				return err
 			}
-			if err := s.AddNote(args[0], strings.Join(args[1:], " ")); err != nil {
+			id, done := args[0], "Nota añadida a"
+			switch {
+			case editing:
+				err, done = s.EditNote(id, edit, text), fmt.Sprintf("Nota %d editada en", edit)
+			case removing:
+				err, done = s.DeleteNote(id, rm), fmt.Sprintf("Nota %d borrada de", rm)
+			default:
+				err = s.AddNote(id, text)
+			}
+			if err != nil {
 				return err
 			}
-			t, err := findTask(s, args[0])
+			t, err := findTask(s, id)
 			if err != nil {
 				return err
 			}
 			if a.json {
 				printJSONCompact(core.ToDTO(t))
 			} else {
-				fmt.Println("Nota añadida a", taskPlain(t, true))
+				fmt.Println(done, taskPlain(t, true))
 			}
 			return nil
 		},
 	}
+	c.Flags().IntVar(&edit, "edit", 0, "Edita la nota N (1 = la primera) con el texto dado")
+	c.Flags().IntVar(&rm, "rm", 0, "Borra la nota N (1 = la primera)")
+	return c
 }
 
 func cmdRm(a *app) *cobra.Command {

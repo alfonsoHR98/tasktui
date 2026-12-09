@@ -13,6 +13,7 @@ const state = {
   projects: [],
   labels: [],
   sugg: [],
+  detailId: null,
 };
 
 // ---------- utilidades ----------
@@ -337,6 +338,7 @@ async function addTask(text) {
 const PRIORITY = { 1: 'Alta (p1)', 2: 'Media (p2)', 3: 'Baja (p3)', 4: 'Sin prioridad' };
 
 async function openDetail(id) {
+  state.detailId = id;
   const dlg = $('detail');
   const body = $('detail-body');
   body.replaceChildren(el('p', { class: 'muted' }, 'Cargando…'));
@@ -347,6 +349,46 @@ async function openDetail(id) {
   } catch (e) {
     body.replaceChildren(el('p', { class: 'error' }, e.message));
   }
+}
+
+/** Una nota del detalle: texto con acciones ✎ (editar en el sitio) y ✕ (borrar en dos toques). */
+function noteRow(t, num, n, reopen) {
+  const row = el('div', { class: 'note' });
+  const show = () => {
+    const edit = el('button', { class: 'icon-btn note-btn', type: 'button', title: 'Editar nota', 'aria-label': `Editar nota ${num}`, onclick: showEdit }, '✎');
+    const del = el('button', { class: 'icon-btn note-btn', type: 'button', title: 'Borrar nota', 'aria-label': `Borrar nota ${num}` }, '✕');
+    del.addEventListener('click', () => {
+      if (!del.dataset.armed) {
+        del.dataset.armed = '1';
+        del.textContent = '¿Borrar?';
+        setTimeout(() => { if (del.isConnected) { delete del.dataset.armed; del.textContent = '✕'; } }, 4000);
+        return;
+      }
+      mutate(() => api(`tasks/${t.id}/notes/${num}`, { method: 'DELETE' }), 'Nota borrada').then(reopen, () => {});
+    });
+    row.replaceChildren(
+      el('div', { class: 'note-head' },
+        el('span', { class: 'note-meta' }, n.date ? el('time', { datetime: n.date }, `${num} · ${relative(n.date)}`) : `${num}`),
+        el('span', { class: 'note-actions' }, edit, del)),
+      el('div', { class: 'note-text' }, n.text));
+  };
+  const showEdit = () => {
+    const input = el('input', { value: n.text, enterkeyhint: 'done', 'aria-label': `Texto de la nota ${num}` });
+    const commit = () => {
+      const text = input.value.trim();
+      if (!text) { toast('La nota está vacía (✕ la borra)'); return; }
+      if (text === n.text) { show(); return; }
+      mutate(() => api(`tasks/${t.id}/notes/${num}`, { method: 'PATCH', body: { text } }), 'Nota guardada').then(reopen, () => {});
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); show(); } });
+    row.replaceChildren(
+      el('form', { class: 'add-row', onsubmit: (e) => { e.preventDefault(); commit(); } }, input,
+        el('button', { class: 'primary add-btn', type: 'submit', 'aria-label': 'Guardar nota' }, '✓'),
+        el('button', { class: 'secondary add-btn', type: 'button', 'aria-label': 'Cancelar', onclick: show }, '✕')));
+    input.focus();
+  };
+  show();
+  return row;
 }
 
 function detailView(t) {
@@ -393,9 +435,8 @@ function detailView(t) {
     onsubmit: (e) => { e.preventDefault(); patch({ description: desc.value }, 'Descripción guardada'); },
   }, desc, el('div', {}, el('button', { class: 'secondary', type: 'submit' }, 'Guardar descripción')));
 
-  // Notas con fecha.
-  const notes = (t.notes || []).map((n) => el('div', { class: 'note' },
-    n.date ? el('time', { datetime: n.date }, relative(n.date)) : null, n.text));
+  // Notas con fecha, numeradas (el mismo número que la TUI y la CLI), con editar y borrar.
+  const notes = (t.notes || []).map((n, i) => noteRow(t, i + 1, n, reopen));
   const note = el('input', { placeholder: 'Añadir nota de seguimiento', enterkeyhint: 'send' });
   const noteForm = el('form', {
     class: 'add-row',
@@ -482,6 +523,8 @@ function accept(tok, name) {
 // ---------- sesión ----------
 
 function logout(msg) {
+  liveStop();
+  live.off = false;
   state.token = null;
   save(TOKEN_KEY, null);
   for (const k of Object.keys(localStorage)) if (k.startsWith('tasktui.cache.')) save(k, null);
@@ -510,6 +553,84 @@ function start() {
   $('show-done').checked = state.showDone;
   $('server-info').textContent = `Servidor: ${location.host}`;
   readHash();
+  liveStart();
+}
+
+// ---------- en vivo ----------
+// Avisos del servidor (/api/events, Server-Sent Events): cuando alguien cambia algo
+// (otro dispositivo, la TUI o el MCP de Claude) la lista se recarga sola.
+// EventSource no permite la cabecera Authorization, así que se lee el cuerpo de
+// un fetch con un parser mínimo. Si el servidor no tiene /api/events (404), se
+// sigue como siempre (se recarga al volver a la app).
+
+const live = { ctrl: null, timer: null, backoff: 1000, off: false, debounce: null };
+const LIVE_IDLE_MS = 70000; // el servidor manda un latido cada 20 s
+
+/** Recarga lo visible, agrupando avisos seguidos. */
+function liveReload() {
+  clearTimeout(live.debounce);
+  live.debounce = setTimeout(() => {
+    refresh();
+    // El detalle abierto se actualiza solo si no se está escribiendo en él.
+    const dlg = $('detail');
+    if (state.detailId && dlg.open && !dlg.contains(document.activeElement)) openDetail(state.detailId);
+  }, 300);
+}
+
+function liveStop() {
+  clearTimeout(live.timer);
+  clearTimeout(live.debounce);
+  live.timer = null;
+  if (live.ctrl) { live.ctrl.stopped = true; live.ctrl.abort(); }
+  live.ctrl = null;
+}
+
+async function liveStart() {
+  if (live.ctrl || live.off || !state.token || document.hidden) return;
+  clearTimeout(live.timer);
+  const ctrl = new AbortController();
+  live.ctrl = ctrl;
+  let idle;
+  const kick = () => { clearTimeout(idle); idle = setTimeout(() => ctrl.abort(), LIVE_IDLE_MS); };
+  try {
+    kick();
+    const res = await fetch('/api/events', {
+      headers: { Authorization: `Bearer ${state.token}`, Accept: 'text/event-stream' },
+      signal: ctrl.signal,
+    });
+    if (res.status === 404 || res.status === 405 || res.status === 401) { live.off = true; return; }
+    if (!res.ok || !res.body) throw new Error(`Error ${res.status}`);
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = '';
+    let event = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      kick();
+      buf += value;
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, '');
+        buf = buf.slice(i + 1);
+        if (line === '') {
+          if (event === 'hello') { live.backoff = 1000; liveReload(); }
+          else if (event === 'change') liveReload();
+          event = '';
+        } else if (line.startsWith('event:')) {
+          event = line.slice(6).trim();
+        } // «data:» y comentarios (latidos) no hacen falta
+      }
+    }
+  } catch { /* corte de red o abortado: se reconecta abajo */ } finally {
+    clearTimeout(idle);
+    if (live.ctrl === ctrl) live.ctrl = null;
+    if (!ctrl.stopped && !live.off && state.token && !document.hidden) {
+      // Reconexión con espera creciente (1 s → 30 s) y algo de azar.
+      const wait = live.backoff * (0.5 + Math.random());
+      live.backoff = Math.min(live.backoff * 2, 30000);
+      live.timer = setTimeout(liveStart, wait);
+    }
+  }
 }
 
 // ---------- eventos ----------
@@ -574,7 +695,8 @@ function bind() {
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.token) refresh();
+    if (document.hidden) { liveStop(); return; }
+    if (state.token) { live.backoff = 1000; liveStart(); refresh(); }
   });
 }
 

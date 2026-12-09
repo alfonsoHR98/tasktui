@@ -71,7 +71,7 @@ func (m *model) View() string {
 // inDetail indica que se muestra el detalle a pantalla completa (también
 // mientras se escribe una nota abierta desde él).
 func (m *model) inDetail() bool {
-	return m.mode == modeDetail || (m.mode == modeInput && m.fromDet)
+	return m.mode == modeDetail || (m.mode == modeInput && m.fromDet) || (m.mode == modeConfirm && m.confDet)
 }
 
 // detailDims son el ancho y alto (con marco) del panel Detalle en la
@@ -119,7 +119,7 @@ func (m *model) drawFull(w, h int) []string {
 	if t == nil {
 		return box("Detalle", w, h, nil, true)
 	}
-	lines := m.detailLines(t, w-2)
+	lines, _ := m.detailView(t, w-2, m.noteSelFor(t))
 	vis := max(h-2, 1)
 	off := clampScroll(m.fScroll, len(lines), vis)
 	title := scrollTitle("Detalle", off, len(lines), vis)
@@ -514,6 +514,14 @@ func (m *model) drawDetail(w, h int) []string {
 // detailLines es el detalle de la tarea: encabezado, campos con etiqueta,
 // descripción y notas, ya ajustado al ancho.
 func (m *model) detailLines(t *core.Task, w int) []string {
+	lines, _ := m.detailView(t, w, 0)
+	return lines
+}
+
+// detailView es detailLines con la nota sel (1-based, 0 = ninguna) resaltada;
+// además devuelve el rango de líneas [inicio, fin) que ocupa cada nota, para poder
+// desplazar la vista hasta la nota elegida.
+func (m *model) detailView(t *core.Task, w, sel int) ([]string, [][2]int) {
 	today := m.today
 	w = max(w-2, 1) // un margen a cada lado
 	dim := func(s string) string { return st(s, dimC, false, false, false) }
@@ -564,20 +572,28 @@ func (m *model) detailLines(t *core.Task, w int) []string {
 		lines = append(lines, "", section("Descripción"))
 		lines = append(lines, strings.Split(t.Description, "\n")...)
 	}
+	owner := make([]int, len(lines)) // nota a la que pertenece cada línea lógica (0 = ninguna)
 	if len(t.Notes) > 0 {
 		lines = append(lines, "", section(fmt.Sprintf("Notas · %d", len(t.Notes))))
-		for _, n := range t.Notes {
-			when := ""
+		owner = append(owner, 0, 0)
+		for i, n := range t.Notes {
+			// Número discreto para poder referirse a la nota («1 · 2 dic»).
+			when := fmt.Sprintf("%d  ", i+1)
 			if n.Date != nil {
-				when = core.Rel(*n.Date, today) + "  "
+				when = fmt.Sprintf("%d · %s  ", i+1, core.Rel(*n.Date, today))
+			}
+			bar, text, lead0 := st("│ ", borderC, false, false, false), n.Text, dim(when)
+			if i+1 == sel {
+				bar, text, lead0 = st("▌ ", accent, true, false, false), st(n.Text, "", true, false, false), st(when, accent, true, false, false)
 			}
 			// Cada renglón de la nota conserva la barra de la izquierda.
-			for j, part := range strings.Split(ansi.Wrap(n.Text, max(w-2-runewidth.StringWidth(when), 8), ""), "\n") {
-				lead := dim(when)
+			for j, part := range strings.Split(ansi.Wrap(text, max(w-2-runewidth.StringWidth(when), 8), ""), "\n") {
+				lead := lead0
 				if j > 0 {
 					lead = strings.Repeat(" ", runewidth.StringWidth(when))
 				}
-				lines = append(lines, st("│ ", borderC, false, false, false)+lead+part)
+				lines = append(lines, bar+lead+part)
+				owner = append(owner, i+1)
 			}
 		}
 	}
@@ -590,13 +606,24 @@ func (m *model) detailLines(t *core.Task, w int) []string {
 		foot += "   " + strings.Join(t.Extra, " ")
 	}
 	lines = append(lines, "", dim(foot))
+	owner = append(owner, 0, 0)
 	var out []string
-	for _, l := range lines {
+	spans := make([][2]int, len(t.Notes))
+	for i := range spans {
+		spans[i] = [2]int{-1, -1}
+	}
+	for i, l := range lines {
 		for _, part := range strings.Split(ansi.Wrap(l, w, ""), "\n") {
+			if n := owner[i]; n > 0 {
+				if spans[n-1][0] < 0 {
+					spans[n-1][0] = len(out)
+				}
+				spans[n-1][1] = len(out) + 1
+			}
 			out = append(out, " "+part)
 		}
 	}
-	return out
+	return out, spans
 }
 
 // ---------- barra de estado ----------
@@ -606,7 +633,9 @@ func (m *model) detailLines(t *core.Task, w int) []string {
 func (m *model) statusLine() string {
 	if m.mode == modeConfirm {
 		q := ""
-		if m.inProj != "" {
+		if m.confNote > 0 {
+			q = fmt.Sprintf("¿Borrar nota %d?", m.confNote)
+		} else if m.inProj != "" {
 			q = fmt.Sprintf("¿Eliminar el proyecto «%s» y sus %d tareas?", m.inProj, m.countOpenAll(m.inProj))
 		} else if t := m.selected(); t != nil {
 			q = fmt.Sprintf("¿Eliminar «%s»?", t.Text)
@@ -633,6 +662,9 @@ func (m *model) statusLine() string {
 	whereC := dimC
 	if m.store.Dir() == "" {
 		where = "☁ remoto · " + m.syncAge()
+		if m.liveOn() {
+			where, whereC = "● en vivo", greenC
+		}
 		switch {
 		case m.syncErr != "":
 			where, whereC = "☁ sin conexión", redC
@@ -650,8 +682,12 @@ func (m *model) statusLine() string {
 		hints := [][2]string{{"a", "añadir"}, {"x", "completar"}, {"e", "editar"}, {"s", "fecha"}, {"i", "descripción"},
 			{"n", "nota"}, {"o", "detalle"}, {"d", "borrar"}, {"r", "sincronizar"}, {"/", "buscar"}, {"?", "ayuda"}}
 		if m.mode == modeDetail {
-			hints = [][2]string{{"j/k", "desplazar"}, {"ctrl+d/u", "media página"}, {"g/G", "inicio/final"},
-				{"n", "nota"}, {"i", "descripción"}, {"r", "sincronizar"}, {"esc", "cerrar"}}
+			hints = [][2]string{{"j/k", "desplazar"}, {"]/[", "elegir nota"}, {"n", "nueva nota"}, {"i", "descripción"},
+				{"g/G", "inicio/final"}, {"r", "sincronizar"}, {"esc", "cerrar"}}
+			if m.noteSelFor(m.selected()) > 0 {
+				hints = [][2]string{{"]/[", "otra nota"}, {"e", "editar nota"}, {"x", "borrar nota"}, {"n", "nueva nota"},
+					{"j/k", "desplazar"}, {"esc", "cerrar"}}
+			}
 		}
 		// Solo los atajos que caben enteros (y dejando sitio a la derecha si se puede).
 		limit := m.w - width(left) - width(right) - 2
@@ -698,6 +734,8 @@ func (m *model) drawInput(frame []string) []string {
 		title = " Fecha (mañana 18:00, viernes, 15/11 limit 20/11; vacío = sin fecha) "
 	case inNote:
 		title = " Nueva nota (se guarda con la fecha de hoy) "
+	case inEditNote:
+		title = fmt.Sprintf(" Editar nota %d ", m.inNoteN)
 	case inSearch:
 		title = " Buscar "
 	}
@@ -731,7 +769,7 @@ func (m *model) drawInput(frame []string) []string {
 			preview = st(" → no entiendo esa fecha", redC, false, false, false)
 		}
 		hint = dim(" Enter guardar · Esc cancelar")
-	case inNote:
+	case inNote, inEditNote:
 		hint = dim(" Enter guardar · Esc cancelar")
 	case inSearch:
 		hint = dim(" Enter fijar · Esc limpiar")
@@ -819,6 +857,8 @@ func (m *model) drawHelp(frame []string) []string {
 		{"J / K", "desplazar el panel Detalle (1 línea)"},
 		{"ctrl+d / ctrl+u", "Detalle: media página (o PgDn / PgUp)"},
 		{"o", "abrir el detalle a pantalla completa (j/k, g/G, esc)"},
+		{"] / [  Tab", "en el detalle: elegir la nota siguiente / anterior"},
+		{"e  x / d", "en el detalle: editar / borrar la nota elegida"},
 		{"/  Esc", "buscar · limpiar búsqueda"},
 		{"H", "mostrar/ocultar completadas"},
 		{"", ""},
@@ -834,7 +874,7 @@ func (m *model) drawHelp(frame []string) []string {
 		{"1 2 3 4", "prioridad"},
 		{"d", "eliminar (en el panel de proyectos: el proyecto)"},
 		{"u", "deshacer"},
-		{"r", "sincronizar con el servidor (en local: recargar de disco); también solo cada 10 s"},
+		{"r", "sincronizar con el servidor (en local: recargar de disco); también solo: en vivo (● en vivo) o cada 10 s"},
 		{"q", "salir"},
 	}
 	var lines []string

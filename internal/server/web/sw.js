@@ -1,6 +1,7 @@
 // Service worker: guarda la página para abrirla sin conexión.
-// La API (/api/*) nunca se guarda aquí: la app guarda su propia copia de la
-// última lista. Para la página se intenta la red primero, así los cambios
+// La API (/api/*, incluido el flujo en vivo /api/events) ni se guarda ni se
+// intercepta aquí: la petición va directo a la red. La app guarda su propia copia
+// de la última lista. Para la página se intenta la red primero, así los cambios
 // llegan en cuanto se publican.
 const CACHE = 'tasktui-v1';
 const SHELL = ['/', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];

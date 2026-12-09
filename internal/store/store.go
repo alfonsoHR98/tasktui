@@ -47,6 +47,10 @@ type Store interface {
 	// Inbox no se puede eliminar.
 	DeleteProject(name string) (int, error)
 	AddNote(id, text string) error
+	// EditNote cambia el texto de la nota n (1-based) conservando su fecha.
+	EditNote(id string, n int, text string) error
+	// DeleteNote elimina la nota n (1-based).
+	DeleteNote(id string, n int) error
 	Snapshot() (Snapshot, error)
 	Restore(Snapshot) error
 }

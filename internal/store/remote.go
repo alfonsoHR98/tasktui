@@ -337,6 +337,29 @@ func (r *RemoteStore) AddNote(id, text string) error {
 	return r.Reload()
 }
 
+func (r *RemoteStore) EditNote(id string, n int, text string) error {
+	if strings.TrimSpace(text) == "" {
+		return errors.New("La nota está vacía")
+	}
+	if n < 1 {
+		return fmt.Errorf("Número de nota inválido: %d", n)
+	}
+	if _, _, err := r.client.do("PATCH", fmt.Sprintf("tasks/%s/notes/%d", url.PathEscape(id), n), map[string]string{"text": text}); err != nil {
+		return err
+	}
+	return r.Reload()
+}
+
+func (r *RemoteStore) DeleteNote(id string, n int) error {
+	if n < 1 {
+		return fmt.Errorf("Número de nota inválido: %d", n)
+	}
+	if err := r.client.Delete(fmt.Sprintf("tasks/%s/notes/%d", url.PathEscape(id), n)); err != nil {
+		return err
+	}
+	return r.Reload()
+}
+
 func (r *RemoteStore) Snapshot() (Snapshot, error) {
 	out := make([]core.TaskDTO, len(r.tasks))
 	for i, t := range r.tasks {

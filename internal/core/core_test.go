@@ -300,12 +300,23 @@ func TestVistaHoy(t *testing.T) {
 }
 
 func TestMCPTools(t *testing.T) {
-	if len(MCPTools()) != 11 {
-		t.Error("deben ser 10 herramientas")
+	if len(MCPTools()) != 13 {
+		t.Error("deben ser 13 herramientas")
 	}
 	c, err := PlanTool("list_tasks", map[string]any{"view": "+Niuko Consultores", "include_done": true})
 	if err != nil || c.Path != "/api/tasks?view=%2BNiuko+Consultores&all=1" {
 		t.Errorf("%+v %v", c, err)
+	}
+	c, err = PlanTool("edit_note", map[string]any{"id": "ab", "n": float64(2), "text": "x"})
+	if err != nil || c.Method != "PATCH" || c.Path != "/api/tasks/ab/notes/2" {
+		t.Errorf("edit_note: %+v %v", c, err)
+	}
+	c, err = PlanTool("delete_note", map[string]any{"id": "ab", "n": float64(1)})
+	if err != nil || c.Method != "DELETE" || c.Path != "/api/tasks/ab/notes/1" {
+		t.Errorf("delete_note: %+v %v", c, err)
+	}
+	if _, err := PlanTool("delete_note", map[string]any{"id": "ab", "n": float64(0)}); err == nil {
+		t.Error("n=0 debía fallar")
 	}
 	if _, err := PlanTool("get_task", map[string]any{}); err == nil {
 		t.Error("debía pedir id")

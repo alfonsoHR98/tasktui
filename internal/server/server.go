@@ -26,12 +26,13 @@ type Config struct {
 
 // Server es el manejador HTTP: API, MCP y página web.
 type Server struct {
-	db  *DB
-	cfg Config
+	db     *DB
+	cfg    Config
+	events *broker
 }
 
 // New crea el servidor.
-func New(db *DB, cfg Config) *Server { return &Server{db: db, cfg: cfg} }
+func New(db *DB, cfg Config) *Server { return &Server{db: db, cfg: cfg, events: newBroker()} }
 
 // sameSecret compara en tiempo constante.
 func sameSecret(a, b string) bool {
@@ -105,7 +106,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 401, "Falta el token o no es válido")
 			return
 		}
-		status, v := s.db.Handle(s.cfg.TZOffsetMinutes, r.Method, r.URL.RequestURI(), body)
+		if path == "/api/events" && r.Method == http.MethodGet {
+			s.serveEvents(w, r)
+			return
+		}
+		status, v := s.handle(r.Method, r.URL.RequestURI(), body)
 		writeJSON(w, status, v)
 	default:
 		if (r.Method == http.MethodGet || r.Method == http.MethodHead) && serveWeb(w, r) {
@@ -113,6 +118,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeErr(w, 404, "No encontrado")
 	}
+}
+
+// handle ejecuta una llamada de la API y, si fue una escritura exitosa, avisa a los
+// suscriptores de /api/events. Lo usan tanto /api/* como el MCP, así que ambos
+// caminos publican el evento.
+func (s *Server) handle(method, pathAndQuery string, raw []byte) (int, any) {
+	status, v := s.db.Handle(s.cfg.TZOffsetMinutes, method, pathAndQuery, raw)
+	if method != http.MethodGet && method != http.MethodHead && status >= 200 && status < 300 {
+		s.events.publish()
+	}
+	return status, v
 }
 
 func (s *Server) callTool(name string, args map[string]any) (string, error) {
@@ -124,7 +140,7 @@ func (s *Server) callTool(name string, args map[string]any) (string, error) {
 	if call.Body != nil {
 		raw, _ = json.Marshal(call.Body)
 	}
-	status, v := s.db.Handle(s.cfg.TZOffsetMinutes, call.Method, call.Path, raw)
+	status, v := s.handle(call.Method, call.Path, raw)
 	text, _ := json.MarshalIndent(v, "", "  ")
 	if status >= 400 {
 		if m, ok := v.(map[string]string); ok {

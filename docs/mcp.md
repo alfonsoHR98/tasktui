@@ -5,8 +5,11 @@ solo JSON). Así una IA puede consultar y manejar tus tareas con las mismas
 reglas que la TUI (captura rápida, repeticiones…).
 
 Herramientas: `list_tasks`, `get_task`, `add_task`, `update_task`,
-`complete_task`, `add_note`, `delete_task`, `list_projects`, `create_project`, `delete_project`
+`complete_task`, `add_note`, `edit_note`, `delete_note`, `delete_task`, `list_projects`, `create_project`, `delete_project`
 y `list_labels`.
+
+`edit_note` (`id`, `n`, `text`) y `delete_note` (`id`, `n`): `n` es la posición
+de la nota empezando en 1, en el orden en que `get_task` las devuelve.
 
 > **El secreto va en la URL** porque los conectores de claude.ai no envían
 > cabeceras personalizadas. Trátalo como una contraseña: usa siempre HTTPS, no

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -28,7 +29,8 @@ const instrucciones = "Tareas personales del usuario (tasktui). Consulta con lis
 	"(nunca inventes un proyecto ni lo escribas como «+Proyecto» en el texto). " +
 	"Usa create_project solo si el usuario pide un proyecto nuevo. " +
 	"Las fechas, horas y prioridades van en `text` con captura rápida («mañana 18:00 p1»). " +
-	"Para seguimiento de una tarea existente usa add_note en vez de crear otra."
+	"Para seguimiento de una tarea existente usa add_note en vez de crear otra; " +
+	"para corregir o quitar una nota usa edit_note o delete_note."
 
 type obj = map[string]any
 
@@ -73,6 +75,10 @@ func MCPTools() []obj {
 			"inputSchema": schema(obj{"id": id}, "id")},
 		{"name": "add_note", "description": "Añade una nota de seguimiento con la fecha de hoy.",
 			"inputSchema": schema(obj{"id": id, "text": str("Nota")}, "id", "text")},
+		{"name": "edit_note", "description": "Cambia el texto de una nota de una tarea (conserva su fecha). n es la posición de la nota empezando en 1, en el orden en que get_task las devuelve.",
+			"inputSchema": schema(obj{"id": id, "n": obj{"type": "integer", "description": "Posición de la nota, empezando en 1"}, "text": str("Nuevo texto de la nota")}, "id", "n", "text")},
+		{"name": "delete_note", "description": "Elimina una nota de una tarea. n es la posición de la nota empezando en 1, en el orden en que get_task las devuelve.",
+			"inputSchema": schema(obj{"id": id, "n": obj{"type": "integer", "description": "Posición de la nota, empezando en 1"}}, "id", "n")},
 		{"name": "delete_task", "description": "Elimina una tarea definitivamente.",
 			"inputSchema": schema(obj{"id": id}, "id")},
 		{"name": "list_projects", "description": "Lista los proyectos con su número de tareas pendientes.",
@@ -97,6 +103,32 @@ func need(a obj, k string) (string, error) {
 		return "", fmt.Errorf("Falta «%s»", k)
 	}
 	return s, nil
+}
+
+// noteIndex lee «n» (entero ≥ 1; acepta número JSON o texto numérico).
+func noteIndex(a obj) (int, error) {
+	var n int
+	switch v := a["n"].(type) {
+	case float64:
+		if v != float64(int(v)) {
+			return 0, fmt.Errorf("«n» debe ser un entero")
+		}
+		n = int(v)
+	case int:
+		n = v
+	case string:
+		x, err := strconv.Atoi(strings.TrimSpace(v))
+		if err != nil {
+			return 0, fmt.Errorf("«n» debe ser un entero")
+		}
+		n = x
+	default:
+		return 0, fmt.Errorf("Falta «n»")
+	}
+	if n < 1 {
+		return 0, fmt.Errorf("«n» empieza en 1")
+	}
+	return n, nil
 }
 
 // MCPCall es la llamada a la API que corresponde a una herramienta.
@@ -167,6 +199,23 @@ func PlanTool(name string, a obj) (MCPCall, error) {
 		}
 		return withID(func(id string) MCPCall {
 			return MCPCall{"POST", "/api/tasks/" + pathEnc(id) + "/notes", obj{"text": text}}
+		})
+	case "edit_note", "delete_note":
+		n, err := noteIndex(a)
+		if err != nil {
+			return MCPCall{}, err
+		}
+		if name == "delete_note" {
+			return withID(func(id string) MCPCall {
+				return MCPCall{"DELETE", fmt.Sprintf("/api/tasks/%s/notes/%d", pathEnc(id), n), nil}
+			})
+		}
+		text, err := need(a, "text")
+		if err != nil {
+			return MCPCall{}, err
+		}
+		return withID(func(id string) MCPCall {
+			return MCPCall{"PATCH", fmt.Sprintf("/api/tasks/%s/notes/%d", pathEnc(id), n), obj{"text": text}}
 		})
 	case "delete_task":
 		return withID(func(id string) MCPCall { return MCPCall{"DELETE", "/api/tasks/" + pathEnc(id), nil} })

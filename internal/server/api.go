@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -161,6 +162,8 @@ func (d *DB) route(tzMin int, method, pathAndQuery string, raw []byte) (result, 
 		return d.toggle(q, tzMin, parts[1])
 	case method == "POST" && len(parts) == 3 && parts[0] == "tasks" && parts[2] == "notes":
 		return d.addNote(q, tzMin, parts[1], raw)
+	case (method == "PATCH" || method == "DELETE") && len(parts) == 4 && parts[0] == "tasks" && parts[2] == "notes":
+		return d.changeNote(method, parts[1], parts[3], raw)
 	case method == "GET" && len(parts) == 1 && parts[0] == "projects":
 		return d.projectsOut()
 	case method == "POST" && len(parts) == 1 && parts[0] == "projects":
@@ -450,6 +453,58 @@ func (d *DB) addNote(q query, tzMin int, id string, raw []byte) (result, *APIErr
 		return result{}, notFound(id)
 	}
 	t.Notes = append(t.Notes, core.NewNote(text, today(q, tzMin).Ptr()))
+	if err := d.save(t); err != nil {
+		return result{}, internal(err)
+	}
+	return ok(dto(t))
+}
+
+// changeNote edita (PATCH) o borra (DELETE) la nota en la posición n (1-based).
+func (d *DB) changeNote(method, id, nStr string, raw []byte) (result, *APIError) {
+	n, err := strconv.Atoi(nStr)
+	if err != nil {
+		return result{}, bad("La posición de la nota debe ser un número")
+	}
+	var b struct {
+		Text, Texto string
+		Date        *string
+	}
+	text := ""
+	if method == "PATCH" {
+		if e := decode(raw, &b, "Se esperaba {\"text\": \"…\"}"); e != nil {
+			return result{}, e
+		}
+		text = strings.TrimSpace(first(b.Text, b.Texto))
+		if text == "" {
+			return result{}, bad("La nota está vacía")
+		}
+	}
+	var date *core.Date
+	if b.Date != nil {
+		dd, okd := core.ParseDate(*b.Date)
+		if !okd {
+			return result{}, bad("Fecha inválida, usa AAAA-MM-DD")
+		}
+		date = &dd
+	}
+	t, err := d.get(id)
+	if err != nil {
+		return result{}, internal(err)
+	}
+	if t == nil {
+		return result{}, notFound(id)
+	}
+	if n < 1 || n > len(t.Notes) {
+		return result{}, &APIError{404, fmt.Sprintf("La tarea %s no tiene la nota %d", id, n)}
+	}
+	if method == "DELETE" {
+		t.Notes = append(t.Notes[:n-1], t.Notes[n:]...)
+	} else {
+		t.Notes[n-1].Text = text
+		if date != nil {
+			t.Notes[n-1].Date = date
+		}
+	}
 	if err := d.save(t); err != nil {
 		return result{}, internal(err)
 	}

@@ -112,6 +112,9 @@ func probeHealth(base string) (string, time.Duration, error) {
 		Version string `json:"version"`
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if store.EsErrorPasarela(resp.StatusCode) {
+		return "", lat, fmt.Errorf("el proxy/túnel no llega al servidor (HTTP %d): el servidor está apagado o sin red", resp.StatusCode)
+	}
 	if resp.StatusCode != 200 || json.Unmarshal(raw, &h) != nil || !h.OK || h.Version == "" {
 		return "", lat, fmt.Errorf("No parece un servidor de tasktui (%s/api/health respondió %d sin el formato esperado)", base, resp.StatusCode)
 	}

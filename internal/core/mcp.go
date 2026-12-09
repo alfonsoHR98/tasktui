@@ -12,7 +12,7 @@ import (
 // a llamadas de la API y las respuestas del protocolo. No hace E/S.
 
 // Version es la versión de tasktui (la sobrescribe el build con -ldflags).
-var Version = "0.4.0"
+var Version = "0.4.1"
 
 const sintaxis = "Captura rápida: fecha («hoy», «mañana», «viernes», «20/11»), hora («18:00»), " +
 	"prioridad p1 (máxima) a p4, #etiqueta, fecha límite con «limit 20/11» y repetición " +

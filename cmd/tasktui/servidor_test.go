@@ -214,3 +214,14 @@ func TestStatusLocal(t *testing.T) {
 		t.Errorf("tareas: %+v", c)
 	}
 }
+
+func TestProbeHealthPasarela(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "error code: 1033", 530)
+	}))
+	defer srv.Close()
+	_, _, err := probeHealth(srv.URL)
+	if err == nil || !strings.Contains(err.Error(), "proxy/túnel no llega al servidor (HTTP 530)") {
+		t.Fatalf("mensaje inesperado: %v", err)
+	}
+}

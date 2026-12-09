@@ -6,6 +6,16 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ## Sin publicar
 
+## 0.4.1 — 2026-12-09
+
+### Corregido
+- Si el servidor está detrás de un proxy o túnel (Cloudflare Tunnel) y está apagado,
+  el proxy responde 502/503/504 o 520–530. Antes tasktui salía con «Error 530 del
+  servidor»; ahora abre sin conexión con la última copia (solo lectura) y la
+  conexión en vivo sigue reintentando.
+- `tasktui server status` explica ese caso: «el proxy/túnel no llega al servidor
+  (HTTP 530): el servidor está apagado o sin red».
+
 ## 0.4.0 — 2026-12-09
 
 Lo más importante: tasktui se instala en una línea y se mantiene **en vivo** entre

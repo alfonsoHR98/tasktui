@@ -29,6 +29,12 @@ type NetError struct{ Msg string }
 
 func (e *NetError) Error() string { return e.Msg }
 
+// EsErrorPasarela indica si el código HTTP es de un proxy/túnel que no alcanza al
+// servidor de origen (502, 503, 504 y 520-530 de Cloudflare).
+func EsErrorPasarela(code int) bool {
+	return code == 502 || code == 503 || code == 504 || (code >= 520 && code <= 530)
+}
+
 // Client es el cliente HTTP del servidor.
 type Client struct {
 	base, token string
@@ -74,7 +80,14 @@ func (c *Client) do(method, path string, body any) (map[string]any, []byte, erro
 	case resp.StatusCode == 401:
 		return nil, nil, errors.New("El servidor rechazó el token. Vuelve a conectar con `tasktui server connect`.")
 	}
-	if msg, ok := v["error"].(string); ok {
+	msg, tieneMsg := v["error"].(string)
+	// Errores de pasarela/proxy (p. ej. Cloudflare Tunnel con el origen apagado): el
+	// servidor no responde, equivale a no tener red. Un 502/503/504 con el JSON
+	// {"error":...} propio de tasktui se considera respuesta real del servidor.
+	if EsErrorPasarela(resp.StatusCode) && !(tieneMsg && resp.StatusCode < 520) {
+		return nil, nil, &NetError{fmt.Sprintf("El servidor %s no responde (HTTP %d desde el proxy/túnel)", c.base, resp.StatusCode)}
+	}
+	if tieneMsg {
 		return nil, nil, errors.New(msg)
 	}
 	return nil, nil, fmt.Errorf("Error %d del servidor", resp.StatusCode)

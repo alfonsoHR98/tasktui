@@ -457,10 +457,12 @@ func (s *FileStore) AddNote(id, text string) error {
 		return err
 	}
 	end := s.blockEnd(p)
-	indent := s.TaskAt(p).Indent
+	t := s.TaskAt(p)
 	note := core.NewNote(text, core.Today().Ptr())
 	d := s.docs[p.A]
-	d.lines = insertLines(d.lines, end, line{other: NoteLine(indent, note)})
+	d.lines = insertLines(d.lines, end, line{other: NoteLine(t.Indent, note)})
+	// Mantiene la tarea en memoria al día: sin esto la nota solo aparecería tras recargar.
+	t.Notes = append(t.Notes, note)
 	return s.write(p.A)
 }
 

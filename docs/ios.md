@@ -10,6 +10,10 @@ cd ios && xcodegen            # genera TaskTUI.xcodeproj
 open TaskTUI.xcodeproj        # elige tu iPhone o un simulador y ejecuta
 ```
 
+La app nativa **todavía no recibe cambios en vivo** (los trae al abrirla o al
+refrescar); la [web](web.md) instalada como PWA sí. Para tener el servidor, mira
+[servidor.md](servidor.md).
+
 Al abrir pide la URL del servidor y el token (se guarda en el Llavero). Con un
 Apple ID gratuito, la app instalada con Xcode caduca a los 7 días.
 

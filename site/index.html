@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tasktui — tus tareas viven en tu terminal</title>
-<meta name="description" content="Gestor de tareas de terminal, tuyo y en tu propio servidor: TUI y CLI en Go, captura rápida en lenguaje natural, página web instalable y servidor MCP para Claude.">
+<meta name="description" content="Herramienta de trabajo en terminal: TUI y CLI en Go, captura rápida en lenguaje natural y un servidor propio que mantiene en vivo la terminal, la web, el iPhone y Claude.">
 <meta name="theme-color" content="#0a0a0c">
 <meta property="og:title" content="tasktui — tus tareas viven en tu terminal">
-<meta property="og:description" content="TUI y CLI en Go, captura rápida en lenguaje natural, servidor propio con Docker y MCP para Claude.">
+<meta property="og:description" content="TUI y CLI en Go, captura rápida en lenguaje natural, servidor propio con Docker y Claude en vivo por MCP.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="og.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -32,14 +32,16 @@
       <li><a href="#inicio" data-spy="inicio"><i class="c-blue">▣</i>Inicio</a></li>
       <li><a href="#demo" data-spy="demo"><i class="c-green">◉</i>Demo en vivo</a></li>
       <li><a href="#captura" data-spy="captura"><i class="c-cyan">◷</i>Captura rápida</a></li>
-      <li><a href="#clientes" data-spy="clientes"><i class="c-sub">≡</i>Clientes</a></li>
       <li><a href="#instalar" data-spy="instalar"><i class="c-yellow">▸</i>Instalar</a></li>
+      <li><a href="#enlinea" data-spy="enlinea"><i class="c-yellow">▸</i>Tenerlo en línea</a></li>
+      <li><a href="#clientes" data-spy="clientes"><i class="c-sub">≡</i>Conectar</a></li>
       <li><a href="#datos" data-spy="datos"><i class="c-yellow">▸</i>Tus datos</a></li>
       <li><a href="#atajos" data-spy="atajos"><i class="c-yellow">▸</i>Atajos</a></li>
     </ul>
     <h2>Documentación</h2>
     <ul>
       <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md"><i class="c-mauve">#</i>uso<em>↗</em></a></li>
+      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md"><i class="c-mauve">#</i>servidor<em>↗</em></a></li>
       <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/docker.md"><i class="c-mauve">#</i>docker<em>↗</em></a></li>
       <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md"><i class="c-mauve">#</i>mcp<em>↗</em></a></li>
       <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/api.md"><i class="c-mauve">#</i>api<em>↗</em></a></li>
@@ -60,13 +62,13 @@
 
   <section class="hero" id="inicio" data-section>
     <h1>Tus tareas viven<br>en tu <span>terminal</span><i class="caret" aria-hidden="true"></i></h1>
-    <p class="lead">tasktui es un gestor de tareas hecho para el teclado: una TUI y una CLI en Go,
-      captura rápida en lenguaje natural y un servidor <strong>tuyo</strong> que comparte las mismas
-      tareas con el navegador, el celular y Claude.</p>
+    <p class="lead">tasktui es una herramienta de trabajo en terminal: una TUI y una CLI en Go y captura
+      rápida en lenguaje natural. Úsala sola, o ponla en un servidor <strong>tuyo</strong> y ve cómo
+      lo que hace Claude aparece <strong>en vivo</strong> en tu terminal, en la web y en el iPhone.</p>
     <ul class="chips" aria-label="Características">
       <li>Un binario en Go</li>
       <li>Markdown o SQLite</li>
-      <li>MCP para Claude</li>
+      <li>En vivo con Claude (MCP)</li>
       <li>Licencia MIT</li>
     </ul>
     <div class="cta">
@@ -75,7 +77,7 @@
     </div>
     <div class="cmd">
       <span class="prompt" aria-hidden="true">❯</span>
-      <code id="cmd-install">go install github.com/alfonsoHR98/tasktui/cmd/tasktui@latest</code>
+      <code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/alfonsoHR98/tasktui/main/install.sh | sh</code>
       <button class="copy" data-copy="#cmd-install" type="button">copiar</button>
     </div>
   </section>
@@ -127,10 +129,72 @@
     </div>
   </section>
 
+  <section id="instalar" data-section>
+    <h2>Instálalo en minutos</h2>
+    <p class="lead">Una línea y listo. Funciona en macOS y Linux (amd64 y arm64) y no pide <code>sudo</code>.</p>
+
+    <div class="tabs">
+      <div role="tablist" aria-label="Formas de instalar">
+        <button role="tab" id="tab-term" aria-controls="p-term" aria-selected="true" type="button">Solo terminal</button>
+        <button role="tab" id="tab-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1" type="button">Servidor con Docker</button>
+        <button role="tab" id="tab-bin" aria-controls="p-bin" aria-selected="false" tabindex="-1" type="button">Con Go o binarios</button>
+      </div>
+
+      <div role="tabpanel" id="p-term" aria-labelledby="tab-term">
+        <pre class="code" id="code-term"><span class="pr">❯</span> curl -fsSL https://raw.githubusercontent.com/alfonsoHR98/tasktui/main/install.sh | sh
+<span class="pr">❯</span> tasktui demo          <span class="cm"># pruébalo con tareas de ejemplo</span>
+<span class="pr">❯</span> tasktui               <span class="cm"># tus tareas, como Markdown en ~/.local/share/tasktui</span></pre>
+        <button class="copy" data-copy="#code-term" type="button">copiar</button>
+        <p>Instala en <code>~/.local/bin</code>; <code>TASKTUI_INSTALL_DIR</code> y <code>TASKTUI_VERSION</code> lo ajustan.
+          Sin servidor, cada proyecto es un archivo <code>.md</code> compatible con Obsidian Tasks.
+          Apunta la carpeta a tu vault y las ves también en Obsidian.</p>
+      </div>
+
+      <div role="tabpanel" id="p-docker" aria-labelledby="tab-docker" hidden>
+        <pre class="code" id="code-docker"><span class="pr">❯</span> git clone https://github.com/alfonsoHR98/tasktui.git &amp;&amp; cd tasktui
+<span class="pr">❯</span> cp .env.example .env    <span class="cm"># pon un API_TOKEN: openssl rand -hex 24</span>
+<span class="pr">❯</span> docker compose up -d
+<span class="pr">❯</span> tasktui server connect http://127.0.0.1:8787</pre>
+        <button class="copy" data-copy="#code-docker" type="button">copiar</button>
+        <p>Imagen <code>ghcr.io/alfonsohr98/tasktui</code>: un contenedor con la API, la página web, el MCP
+          y los eventos en vivo. Las tareas viven en un archivo SQLite dentro de un volumen.
+          Para usarlo fuera de casa, mira la sección siguiente.</p>
+      </div>
+
+      <div role="tabpanel" id="p-bin" aria-labelledby="tab-bin" hidden>
+        <pre class="code" id="code-bin"><span class="cm"># Con Go 1.27 o superior</span>
+<span class="pr">❯</span> go install github.com/alfonsoHR98/tasktui/cmd/tasktui@latest</pre>
+        <button class="copy" data-copy="#code-bin" type="button">copiar</button>
+        <p>También hay binarios en <a href="https://github.com/alfonsoHR98/tasktui/releases">GitHub Releases</a>.
+          Homebrew, próximamente.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="enlinea" data-section>
+    <h2>Tenerlo en línea</h2>
+    <p class="lead">Un servidor tuyo mantiene las mismas tareas en todas partes. Necesitas HTTPS para usarlo
+      fuera de casa; elige una opción. <strong>No expongas el puerto 8787 sin HTTPS.</strong></p>
+
+    <table class="ls">
+      <caption class="vh">Opciones para tener tasktui en línea</caption>
+      <tbody>
+        <tr><th scope="row"><i class="c-green">◉</i> Cloudflare Tunnel</th><td>Recomendada en casa: Docker + túnel, HTTPS y dominio propio <b>sin abrir puertos</b>.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#docker--cloudflare-tunnel-recomendado">guía</a></td></tr>
+        <tr><th scope="row"><i class="c-cyan">▸</i> Dokploy / Coolify</th><td>Si ya tienes un panel de despliegue: aplicación desde la imagen y un volumen en <code>/data</code>.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#dokploy">guía</a></td></tr>
+        <tr><th scope="row"><i class="c-blue">▣</i> VPS + Caddy</th><td>Un VPS con el dominio apuntando a él; Caddy pone el certificado.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#vps-con-caddy">guía</a></td></tr>
+        <tr><th scope="row"><i class="c-mauve">#</i> Tailscale</th><td>Solo tus dispositivos. claude.ai no llega, salvo con Funnel.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#tailscale">guía</a></td></tr>
+      </tbody>
+    </table>
+    <p class="demo-note">Ejemplo real: el autor lo corre en un servidor casero con Dokploy y un Cloudflare Tunnel.</p>
+  </section>
+
   <section id="clientes" data-section>
-    <h2>Un servidor, todas tus pantallas</h2>
+    <h2>Conéctalo todo, en vivo</h2>
     <p class="lead">Un solo servidor es la fuente de verdad y todos los clientes hablan la misma API.
-      La lógica vive en un núcleo compartido, así que una tarea se interpreta igual en todas partes.</p>
+      Cuando Claude o tu iPhone cambian algo, la TUI y la web lo muestran al instante: la TUI marca
+      <b class="c-green">● en vivo</b> en la barra.</p>
+    <p>Para la terminal: <code>tasktui server connect https://tareas.tu-dominio.com</code>.
+      Para saber si todo va bien: <code>tasktui server status</code>.</p>
 
     <div class="arch" role="img" aria-label="La TUI, la CLI, la página web y Claude se conectan por HTTPS con token a tu servidor, que guarda las tareas en SQLite.">
       <ul class="arch-clients">
@@ -142,7 +206,7 @@
       <div class="arch-wire"><span>HTTPS + token</span></div>
       <div class="arch-server">
         <b>tasktui-server</b>
-        <span>API · web · MCP</span>
+        <span>API · web · MCP · en vivo</span>
         <span class="arch-db">SQLite en un volumen</span>
       </div>
     </div>
@@ -150,55 +214,13 @@
     <table class="ls">
       <caption class="vh">Clientes de tasktui</caption>
       <tbody>
-        <tr><th scope="row"><i class="c-green">◉</i> TUI</th><td>Tres paneles, atajos estilo vim, deshacer de 50 pasos y detalle con descripción y notas.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">uso.md</a></td></tr>
+        <tr><th scope="row"><i class="c-green">◉</i> TUI</th><td>Tres paneles, atajos estilo vim, deshacer de 50 pasos, detalle desplazable (<kbd>o</kbd> lo abre completo) y notas editables. Se actualiza en vivo.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">uso.md</a></td></tr>
         <tr><th scope="row"><i class="c-cyan">❯</i> CLI</th><td>Cada comando acepta <code>--json</code>: sirve igual para tus scripts que para un agente.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#cli-scripts-y-claude">uso.md</a></td></tr>
-        <tr><th scope="row"><i class="c-blue">▣</i> Web</th><td>Página instalable servida por el mismo binario; en lectura funciona sin conexión.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/web.md">web.md</a></td></tr>
-        <tr><th scope="row"><i class="c-mauve">#</i> MCP</th><td>Claude consulta y maneja tus tareas con las mismas reglas que la TUI.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
+        <tr><th scope="row"><i class="c-blue">▣</i> Web</th><td>Página instalable (en el iPhone: Compartir, «Agregar a pantalla de inicio»), en vivo; en lectura funciona sin conexión.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/web.md">web.md</a></td></tr>
+        <tr><th scope="row"><i class="c-mauve">#</i> MCP</th><td>Claude consulta y maneja tus tareas con las mismas reglas que la TUI (13 herramientas). Lo que haga llega en vivo a tu terminal.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
         <tr><th scope="row"><i class="c-yellow">▸</i> Mac</th><td>Avisos nativos a la hora de cada tarea, con Completar y Posponer.</td><td><a href="https://github.com/alfonsoHR98/tasktui#avisos-en-la-mac">README</a></td></tr>
       </tbody>
     </table>
-  </section>
-
-  <section id="instalar" data-section>
-    <h2>Instálalo en minutos</h2>
-    <p class="lead">Empieza solo con la terminal y, cuando quieras tus tareas en más lugares, levanta el servidor.</p>
-
-    <div class="tabs">
-      <div role="tablist" aria-label="Formas de instalar">
-        <button role="tab" id="tab-term" aria-controls="p-term" aria-selected="true" type="button">Solo terminal</button>
-        <button role="tab" id="tab-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1" type="button">Servidor con Docker</button>
-        <button role="tab" id="tab-bin" aria-controls="p-bin" aria-selected="false" tabindex="-1" type="button">Servidor sin Docker</button>
-      </div>
-
-      <div role="tabpanel" id="p-term" aria-labelledby="tab-term">
-        <pre class="code" id="code-term"><span class="cm"># Requiere Go 1.27 o superior</span>
-<span class="pr">❯</span> go install github.com/alfonsoHR98/tasktui/cmd/tasktui@latest
-<span class="pr">❯</span> tasktui demo          <span class="cm"># pruébalo con tareas de ejemplo</span>
-<span class="pr">❯</span> tasktui               <span class="cm"># tus tareas, como Markdown en ~/.local/share/tasktui</span></pre>
-        <button class="copy" data-copy="#code-term" type="button">copiar</button>
-        <p>Sin servidor, cada proyecto es un archivo <code>.md</code> compatible con Obsidian Tasks.
-          Apunta la carpeta a tu vault y las ves también en Obsidian.</p>
-      </div>
-
-      <div role="tabpanel" id="p-docker" aria-labelledby="tab-docker" hidden>
-        <pre class="code" id="code-docker"><span class="pr">❯</span> git clone https://github.com/alfonsoHR98/tasktui.git &amp;&amp; cd tasktui
-<span class="pr">❯</span> cp .env.example .env    <span class="cm"># pon un API_TOKEN: openssl rand -hex 24</span>
-<span class="pr">❯</span> docker compose up -d --build
-<span class="pr">❯</span> tasktui server connect http://127.0.0.1:8787</pre>
-        <button class="copy" data-copy="#code-docker" type="button">copiar</button>
-        <p>Un contenedor con la API, la página web y el MCP; las tareas viven en un archivo SQLite
-          dentro de un volumen. Para usarlo fuera de casa, la guía explica HTTPS con Caddy,
-          Cloudflare Tunnel o Tailscale.</p>
-      </div>
-
-      <div role="tabpanel" id="p-bin" aria-labelledby="tab-bin" hidden>
-        <pre class="code" id="code-bin"><span class="pr">❯</span> git clone https://github.com/alfonsoHR98/tasktui.git &amp;&amp; cd tasktui
-<span class="pr">❯</span> make server
-<span class="pr">❯</span> API_TOKEN=$(openssl rand -hex 24) DATABASE_PATH=./tasktui.db ./tasktui-server</pre>
-        <button class="copy" data-copy="#code-bin" type="button">copiar</button>
-        <p>El servidor es un solo binario en Go puro, sin cgo: corre igual en un VPS, una Raspberry Pi o tu Mac.</p>
-      </div>
-    </div>
   </section>
 
   <section id="datos" data-section>

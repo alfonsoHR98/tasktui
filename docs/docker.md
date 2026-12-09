@@ -1,110 +1,52 @@
-# Servidor autoalojado con Docker (SQLite)
+# Referencia de Docker
 
-Un solo contenedor con la API, la página web (PWA) y el MCP. Las tareas viven
-en un archivo SQLite dentro de un volumen. Es un solo binario en Go (sin cgo),
-y la imagen pesa unos 30 MB. La TUI, la app de iPhone y la web usan su API.
+Un solo contenedor con la API, la página web (PWA), el MCP y los eventos en
+vivo. Las tareas viven en un archivo SQLite dentro de un volumen. Esta página es
+la referencia (variables, volumen, imagen); la guía paso a paso está en
+[servidor.md](servidor.md).
 
-## Requisitos
-
-- Docker con Compose (Docker Desktop, o Docker Engine en un VPS/Raspberry Pi/NAS).
-- Un dominio con HTTPS si vas a usarlo fuera de tu casa (ver paso 4).
-
-## 1. Descarga y configura
+## Arranque rápido
 
 ```sh
-git clone https://github.com/alfonsoHR98/tasktui.git
-cd tasktui
-cp .env.example .env
-```
-
-Edita `.env`:
-
-```sh
-API_TOKEN=$(openssl rand -hex 24)      # copia aquí el resultado
-MCP_SECRET=                            # opcional, otro openssl rand -hex 24
-TZ_OFFSET_MINUTES=-360                 # tu zona respecto a UTC (México = -360)
-```
-
-`API_TOKEN` es la contraseña de tu servidor: quien la tenga ve y cambia tus
-tareas. Mínimo 16 caracteres.
-
-## 2. Arranca
-
-```sh
-docker compose up -d --build
+git clone https://github.com/alfonsoHR98/tasktui.git && cd tasktui
+cp .env.example .env          # pon API_TOKEN (openssl rand -hex 24)
+docker compose up -d
 curl http://127.0.0.1:8787/api/health      # → {"ok":true,"version":"…"}
 ```
 
-La primera vez compila el binario (unos minutos). Abre `http://127.0.0.1:8787`:
-la web pide el token y ya puedes crear tareas.
+Para usarlo fuera de casa (HTTPS, Cloudflare Tunnel, Dokploy, Caddy,
+Tailscale), conectar los clientes, migrar y respaldar, sigue la guía
+[Tenerlo en línea](servidor.md). **No expongas el puerto 8787 sin HTTPS.**
 
-## 3. Conecta tus clientes
+## Imagen y archivos de Compose
 
-```sh
-tasktui server connect http://127.0.0.1:8787     # la TUI/CLI; pide el token
-```
+- Imagen publicada: `ghcr.io/alfonsohr98/tasktui:latest` (también hay una
+  etiqueta por versión, por ejemplo `:0.4.0`). Pesa unos 30 MB: un binario en
+  Go sin cgo.
+- `docker-compose.yml`: tasktui con la imagen publicada, escuchando solo en
+  `127.0.0.1:8787`. Si prefieres compilarla, usa la opción `build:` del archivo
+  y `docker compose up -d --build`.
+- `docker-compose.tunnel.yml`: tasktui + cloudflared, sin abrir puertos
+  (`TUNNEL_TOKEN` en `.env`). Ver [servidor.md](servidor.md#docker--cloudflare-tunnel-recomendado).
 
-La app de iPhone y la web piden la URL y el token al abrirlas.
+## Datos
 
-## 4. HTTPS para usarlo desde fuera de casa
-
-El contenedor habla HTTP plano y por defecto solo escucha en `127.0.0.1`.
-Pon delante algo que ponga HTTPS (necesario para el token, para instalar la web
-como app en el iPhone y para el MCP). Tres opciones:
-
-**Caddy** (la más simple si tienes un VPS con el dominio apuntando a él):
-
-```
-tareas.tu-dominio.com {
-    reverse_proxy 127.0.0.1:8787
-}
-```
-
-**Cloudflare Tunnel** (sin abrir puertos en casa):
-`cloudflared tunnel --url http://127.0.0.1:8787` para probar, o un túnel con
-nombre apuntando a `http://127.0.0.1:8787`.
-
-**Tailscale** (solo tus dispositivos): `tailscale serve --bg 8787` te da una
-URL `https://…ts.net` privada.
-
-## 5. MCP (opcional)
-
-Con `MCP_SECRET` definido, el servidor atiende `POST /mcp/<MCP_SECRET>`. Mira
-[docs/mcp.md](mcp.md) para conectarlo a Claude.
-
-## Datos y respaldos
-
-La base está en el volumen `tasktui-data` (`/data/tasktui.db`).
+La base está en el volumen `tasktui-data` (`/data/tasktui.db`). Respaldos
+y migración, en [servidor.md](servidor.md#respaldos). Para copiar el archivo
+SQLite tal cual:
 
 ```sh
-# Respaldo en JSON desde la API
-curl -H "Authorization: Bearer $API_TOKEN" http://127.0.0.1:8787/api/export > respaldo.json
-
-# O respaldo en .md (Obsidian Tasks) con la CLI
-tasktui export ~/Respaldo/Tareas
-
-# O copia el archivo SQLite
 docker run --rm -v tasktui_tasktui-data:/data -v "$PWD":/out alpine cp /data/tasktui.db /out/
 ```
 
 (El nombre del volumen lleva el prefijo del proyecto de compose; míralo con
 `docker volume ls`.)
 
-### Pasar de un servidor a otro
-
-```sh
-curl -H "Authorization: Bearer $TOKEN_ORIGEN" https://origen/api/export > respaldo.json
-curl -H "Authorization: Bearer $TOKEN_DESTINO" -X POST https://destino/api/import \
-     -H 'Content-Type: application/json' --data @respaldo.json
-```
-
-Conserva los ids.
-
 ## Actualizar
 
 ```sh
-git pull
-docker compose up -d --build
+docker compose pull && docker compose up -d
+# o, si compilas tú:  git pull && docker compose up -d --build
 ```
 
 Las migraciones de la base se aplican solas al arrancar.
@@ -117,6 +59,8 @@ Las migraciones de la base se aplican solas al arrancar.
 | `MCP_SECRET` | vacía (MCP apagado) | secreto de la URL del MCP |
 | `TZ_OFFSET_MINUTES` | `0` | zona horaria para «hoy» cuando el cliente no manda `?today=` |
 | `DATABASE_PATH` | `/data/tasktui.db` | archivo SQLite |
+| `PUBLIC_URL` | vacía | URL pública (`https://tareas.tu-dominio.com`); al arrancar imprime la URL web, la del MCP (con el secreto oculto) y el comando `tasktui server connect` |
+| `TUNNEL_TOKEN` | — | solo en `docker-compose.tunnel.yml`: token del Cloudflare Tunnel |
 | `PORT` · `BIND` | `8787` · `0.0.0.0` | dónde escucha dentro del contenedor |
 
 ## Sin Docker

@@ -3,18 +3,23 @@
 Dos modos, con la misma TUI y la misma CLI:
 
 - **Remoto** (recomendado si quieres usarlo desde varios lugares): las tareas
-  viven en tu servidor (ver [docker.md](docker.md)).
+  viven en tu servidor (guía: [servidor.md](servidor.md)).
 - **Local**: una carpeta de archivos `.md`.
 
 ```sh
 tasktui server connect https://tareas.tu-dominio.com   # pide el token; activa el modo remoto
+tasktui server status                              # diagnóstico ✓/✗ (alias: doctor; --json, --mcp-secret)
 tasktui server                                     # muestra el modo y si el servidor responde
 tasktui server local | remote                      # cambiar de modo
 tasktui server push                                # sube los .md locales al servidor (conserva ids)
 tasktui export ~/Respaldo/Tareas                   # respaldo en .md desde cualquier modo
 ```
 
-En modo remoto cada cambio va directo al servidor. La última lectura queda en
+`connect` comprueba la salud, la versión y el token antes de guardar, y rechaza
+`http://` salvo localhost o Tailscale (o `--insecure`).
+
+En modo remoto cada cambio va directo al servidor y la TUI se mantiene en vivo
+(`● en vivo`; si no, sondea cada 10 s). La última lectura queda en
 caché: sin internet ves tus tareas (la TUI muestra ⚠) y los cambios se rechazan
 con un aviso en lugar de perderse. Deshacer (`u`) también funciona en remoto.
 `TASKTUI_SERVER` + `TASKTUI_TOKEN` fuerzan el modo remoto; `TASKTUI_DIR`, el local.

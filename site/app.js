@@ -264,7 +264,7 @@
           <div class="t-pane list ${st.focus === 'list' ? 'focus' : ''}"><span class="pt">${title}</span><div class="t-body">${list}</div></div>
           <div class="t-pane detail"><span class="pt">Detalle</span><div class="t-body">${detailHTML(all[st.sel])}</div></div>
         </div>
-        <div class="t-status"><span class="pill ${pill[1]}">${pill[0]}</span>${mid}<span class="t-right"><span>▤ demo</span>${long(0)}</span></div>
+        <div class="t-status"><span class="pill ${pill[1]}">${pill[0]}</span>${mid}<span class="t-right"><span><b class="c-green">●</b> en vivo · demo</span>${long(0)}</span></div>
         <div class="t-pop pane" id="t-pop" ${st.mode === 'input' ? '' : 'hidden'}>
           <span class="pt" id="t-pop-title"></span>
           <div class="t-in"><span class="prompt">❯</span><input id="t-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-labelledby="t-pop-title"></div>

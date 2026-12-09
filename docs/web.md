@@ -16,11 +16,12 @@ guarda solo en ese navegador; «Cerrar sesión» en el menú `⋯` lo borra.
 - **En vivo:** la lista se recarga sola cuando alguien cambia algo (otro
   dispositivo, la TUI o el MCP de Claude) mediante `/api/events` (Server-Sent
   Events, autenticado con el mismo token). Se pausa cuando la pestaña está oculta y
-  se reanuda al volver. Con un servidor sin ese endpoint (el Worker antiguo) se
+  se reanuda al volver. Con un servidor sin ese endpoint (el Worker de Cloudflare, [heredado](cloudflare.md)) se
   recarga al volver a la app, como antes.
 - Sin conexión muestra la última copia de cada vista (solo lectura).
 - **iPhone:** ábrela en Safari → Compartir → «Agregar a pantalla de inicio».
-  Se abre como app, sin barra del navegador.
+  Se abre como app, sin barra del navegador, y recibe los cambios en vivo.
+  (La app nativa de `ios/` aún no los recibe en vivo.)
 
 No tiene paso de compilación: son archivos estáticos en
 `internal/server/web/` (HTML, CSS y JavaScript sin dependencias) que el servidor

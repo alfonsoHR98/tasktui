@@ -1,7 +1,21 @@
-# Servidor en Cloudflare Workers + D1
+# Servidor en Cloudflare Workers + D1 (heredado, obsoleto)
+
+> **Heredado.** El Worker de Cloudflare (Rust) ya no es la opción recomendada y
+> no recibe las novedades del servidor Go. Le falta:
+>
+> - **Sincronización en vivo:** no tiene `GET /api/events`; la TUI y la web
+>   recurren al sondeo (cada 10 s) y la TUI no muestra `● en vivo`.
+> - **Editar y borrar notas:** no tiene las rutas `PATCH`/`DELETE` de notas ni
+>   las herramientas MCP `edit_note` y `delete_note`.
+>
+> **Usa el servidor Go en Docker:** [servidor.md](servidor.md). Para dejar el
+> Worker, exporta con `/api/export`, importa en el servidor nuevo con
+> `/api/import` y ejecuta `tasktui server connect <url-nueva>` (pasos en
+> [Migrar desde otro servidor](servidor.md#migrar-desde-otro-servidor)). Lo de
+> abajo queda como referencia para quien ya lo tenga desplegado.
 
 Además del servidor en Go (Docker o binario), tasktui se puede servir desde un
-Worker de Cloudflare con la base en D1. Es lo que usa la instancia del autor y
+Worker de Cloudflare con la base en D1. Lo usó el autor antes de pasar al servidor Go y
 cabe sin problema en el plan gratis (el Worker pesa unos 235 KB comprimido).
 
 El código está en [`worker/`](../worker): un workspace de Rust con el núcleo

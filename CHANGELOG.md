@@ -6,12 +6,42 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ## Sin publicar
 
+## 0.4.0 — 2026-12-09
+
+Lo más importante: tasktui se instala en una línea y se mantiene **en vivo** entre
+la terminal, la web y Claude.
+
+### Instalación
+- `install.sh`: `curl -fsSL https://raw.githubusercontent.com/alfonsoHR98/tasktui/main/install.sh | sh`
+  instala el binario en `~/.local/bin` (macOS y Linux, amd64 y arm64;
+  `TASKTUI_INSTALL_DIR` y `TASKTUI_VERSION`).
+- Imagen de Docker en `ghcr.io/alfonsohr98/tasktui:latest`; `docker-compose.yml`
+  usa la imagen y `docker-compose.tunnel.yml` levanta tasktui con cloudflared,
+  sin abrir puertos. `PUBLIC_URL` hace que el servidor imprima al arrancar la
+  URL web, la del MCP (oculta) y el comando `connect`.
+- `tasktui server connect <url>` comprueba la salud, la versión, el token y si
+  hay eventos en vivo antes de guardar; rechaza `http://` salvo localhost o
+  Tailscale (o `--insecure`).
+- `tasktui server status` (alias `doctor`): diagnóstico ✓/✗ de configuración,
+  permisos, salud, token, en vivo y latencia; `--mcp-secret` prueba el MCP y
+  `--json` da la salida para scripts.
+
+### Documentación
+- Nueva guía [Tenerlo en línea](docs/servidor.md) (Cloudflare Tunnel, Dokploy,
+  Caddy, Tailscale, migrar y respaldar); `docs/docker.md` queda como referencia.
+- README y página del proyecto reorganizados: instalar, usar en la terminal,
+  tenerlo en línea y conectar.
+
 ### TUI
 - El panel Detalle se desplaza (`J`/`K`, `ctrl+d`/`ctrl+u`, `pgup`/`pgdown`) e
   indica cuánto contenido queda; `o` abre la tarea a pantalla completa.
-- Sincronización con el servidor cada 10 s (aunque se esté usando), al
-  recuperar el foco y con `r`; la descarga es asíncrona y la barra muestra la
-  antigüedad de los datos y los errores de conexión.
+- **En vivo:** con el servidor Go la barra muestra `● en vivo` y la lista se
+  actualiza al instante cuando Claude u otro dispositivo cambian algo. De
+  respaldo hay sondeo cada 10 s (60 s si está en vivo), al recuperar el foco y
+  con `r`; la descarga es asíncrona y la barra muestra la antigüedad de los
+  datos y los errores de conexión.
+- Notas editables y borrables: en `o`, `]`/`[` eligen, `e` edita y `x` borra.
+  CLI: `tasktui note <id> --edit N texto` y `--rm N`.
 - Deshacer (`u`) solo revierte lo que hizo la acción y no pisa tareas creadas o
   editadas por otros (p. ej. el MCP).
 
@@ -21,14 +51,13 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ### Servidor
 - Eventos en tiempo real: `GET /api/events` (SSE) avisa con `change` tras cada
-  escritura, incluidas las del MCP; latido cada 20 s.
-- Editar y borrar notas: `PATCH` y `DELETE /api/tasks/:id/notes/:n` y las
-  herramientas MCP `edit_note` y `delete_note`.
-- Servidor Go: versión 0.3.1, a la par del Worker.
-- Vuelve el servidor para **Cloudflare Workers + D1** (Rust, en `worker/`), con
-  las mismas correcciones y herramientas que el servidor en Go, incluida
-  `delete_project`. Los casos de `testdata/captura.json` se prueban en Go y en
-  Rust para que los dos interpreten igual la captura rápida.
+  escritura, incluidas las del MCP; latido cada 20 s. La web también se
+  actualiza en vivo.
+- Editar y borrar notas: `PATCH` y `DELETE /api/tasks/:id/notes/:n`, en la web
+  y en las herramientas MCP `edit_note` y `delete_note` (ya son 13).
+- El **Worker de Cloudflare** (Rust, en `worker/`) queda como **heredado y
+  obsoleto**: no tiene sincronización en vivo ni editar o borrar notas. La
+  opción recomendada es el servidor Go en Docker (`docs/servidor.md`).
 
 ### Corregido
 - Ya no se duplican proyectos al capturar: `+Niuko Consultores` (con espacio)
@@ -82,5 +111,6 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ### Historia
 - El proyecto empezó en Rust con un servidor en Cloudflare Workers; se migró
-  por completo a Go y el Worker se retiró.
+  por completo a Go; el Worker de Cloudflare se conservó un tiempo y hoy es
+  heredado.
 - Se retiró la sincronización con Recordatorios de Apple.

@@ -1,5 +1,8 @@
 # Uso: tareas, captura rápida, atajos y CLI
 
+> Instalar y tener el servidor: [README](../README.md#instalar) y
+> [servidor.md](servidor.md).
+
 ## Una tarea
 
 | Campo | Para qué |
@@ -52,8 +55,8 @@ Con un servidor propio la TUI se mantiene al día **en vivo**: el servidor avisa
 cada cambio (hecho desde otro dispositivo, la web o el MCP de Claude) y la lista
 se recarga al instante; la barra muestra `● en vivo` y la sincronización de
 respaldo baja a una vez por minuto. Si la conexión se cae, vuelve a `☁ remoto` y
-a sondear cada 10 s. Con un servidor antiguo (el Worker de Cloudflare) no hay
-eventos y todo sigue como antes.
+a sondear cada 10 s. Con un servidor antiguo (el Worker de Cloudflare,
+[heredado](cloudflare.md)) no hay eventos y todo sigue como antes.
 
 ¿Solo quieres verla? `tasktui demo` la abre con tareas de ejemplo en una carpeta
 temporal, sin tocar las tuyas.

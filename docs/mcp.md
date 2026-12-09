@@ -4,9 +4,12 @@ El servidor expone `POST /mcp/<MCP_SECRET>` (MCP por HTTP,
 solo JSON). Así una IA puede consultar y manejar tus tareas con las mismas
 reglas que la TUI (captura rápida, repeticiones…).
 
-Herramientas: `list_tasks`, `get_task`, `add_task`, `update_task`,
-`complete_task`, `add_note`, `edit_note`, `delete_note`, `delete_task`, `list_projects`, `create_project`, `delete_project`
-y `list_labels`.
+Son **13 herramientas**: `list_tasks`, `get_task`, `add_task`, `update_task`,
+`complete_task`, `delete_task`, `add_note`, `edit_note`, `delete_note`,
+`list_projects`, `create_project`, `delete_project` y `list_labels`.
+
+Los cambios que haga Claude por el MCP llegan **en vivo** a la TUI
+(`● en vivo`) y a la web, sin recargar.
 
 `edit_note` (`id`, `n`, `text`) y `delete_note` (`id`, `n`): `n` es la posición
 de la nota empezando en 1, en el orden en que `get_task` las devuelve.
@@ -18,7 +21,7 @@ de la nota empezando en 1, en el orden en que `get_task` las devuelve.
 
 ## Activarlo
 
-- **Docker:** pon `MCP_SECRET=…` en `.env` y `docker compose up -d`.
+- **Docker:** pon `MCP_SECRET=…` en `.env` y `docker compose up -d` (guía completa: [servidor.md](servidor.md)).
 
 Sin `MCP_SECRET`, el MCP está apagado (la ruta responde 404).
 
@@ -30,7 +33,10 @@ Sin `MCP_SECRET`, el MCP está apagado (la ruta responde 404).
 - **Claude Code:**
   `claude mcp add --transport http tasktui https://tu-servidor/mcp/<MCP_SECRET>`
 
-Prueba: «¿Qué tengo para hoy?» o «Añade pagar luz mañana 18:00 p1 en Finanzas».
+Prueba desde la terminal: `tasktui server status --mcp-secret <MCP_SECRET>`
+llama al MCP y dice con ✓/✗ si responde.
+
+Prueba en Claude: «¿Qué tengo para hoy?» o «Añade pagar luz mañana 18:00 p1 en Finanzas».
 
 ## Proyectos sin duplicados
 
@@ -47,6 +53,9 @@ curl -s -X POST "https://tu-servidor/mcp/<MCP_SECRET>" \
   -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 ```
+
+El Worker de Cloudflare ([heredado](cloudflare.md)) no tiene `edit_note` ni
+`delete_note`.
 
 Después de actualizar el servidor, en claude.ai desconecta y vuelve a conectar
 el conector para que recargue la lista de herramientas.

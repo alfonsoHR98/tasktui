@@ -4,15 +4,15 @@
 
 **Tus tareas viven en tu terminal.**
 
-Gestor de tareas hecho para el teclado, tuyo y en tu propio servidor:
-TUI y CLI en Go, captura rápida en lenguaje natural, página web instalable
-y servidor MCP para Claude.
+Herramienta de trabajo en terminal: TUI y CLI en Go, captura rápida en lenguaje
+natural y, si quieres, un servidor propio que mantiene en vivo la terminal, el
+navegador, el iPhone y Claude.
 
 [![CI](https://github.com/alfonsoHR98/tasktui/actions/workflows/ci.yml/badge.svg)](https://github.com/alfonsoHR98/tasktui/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/github/go-mod/go-version/alfonsoHR98/tasktui?color=6FD9C4)](go.mod)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-C5D98A)](LICENSE)
 
-[**Página y demo en vivo**](https://alfonsohr98.github.io/tasktui/) · [Instalar](#instalación) · [Guía de uso](docs/uso.md) · [Servidor](docs/docker.md) · [MCP](docs/mcp.md)
+[**Página y demo en vivo**](https://alfonsohr98.github.io/tasktui/) · [Instalar](#instalar) · [Guía de uso](docs/uso.md) · [Tenerlo en línea](docs/servidor.md) · [MCP](docs/mcp.md)
 
 ![tasktui en la vista Hoy](docs/img/hoy.png)
 
@@ -23,26 +23,70 @@ y servidor MCP para Claude.
 - **Rápido de verdad.** Atajos estilo vim, deshacer de 50 pasos y todo a una tecla.
 - **Escribe como hablas.** `Pagar luz mañana 18:00 p1 +Finanzas #casa cada mes`
   lleva fecha, hora, prioridad, proyecto, etiqueta y repetición en una línea.
+- **En vivo con Claude.** Le pides a Claude «añade esto a Finanzas» y la tarea
+  aparece al instante en tu terminal (`● en vivo`), en la web y en tus otros
+  dispositivos. Sin recargar, sin esperar.
 - **Tuyo.** Sin cuenta ni nube ajena: Markdown en una carpeta o SQLite en tu
   servidor. Exportas todo cuando quieras.
-- **En todas tus pantallas.** Un servidor propio comparte las mismas tareas con
-  la terminal, el navegador (PWA) y Claude por MCP.
 - **Bonito por defecto.** Tema Aurora en color verdadero, o los colores de tu
   terminal con `theme = "ansi"`.
 
-## Pruébalo en un minuto
+El camino es corto y cada paso sirve por sí solo:
 
-Requiere [Go](https://go.dev/dl/) 1.27 o superior.
+1. [Instalar](#instalar) en una línea.
+2. [Usarla sola](#primeros-pasos-en-la-terminal) en la terminal.
+3. [Tenerla en línea](#tenerlo-en-línea) en un servidor tuyo.
+4. [Conectar](#conectar) la TUI, la CLI, la web, el iPhone y Claude.
+
+## Instalar
 
 ```sh
-go install github.com/alfonsoHR98/tasktui/cmd/tasktui@latest
-tasktui demo      # la TUI con tareas de ejemplo; no toca nada tuyo
+curl -fsSL https://raw.githubusercontent.com/alfonsoHR98/tasktui/main/install.sh | sh
 ```
 
-¿Sin instalar nada? La [página del proyecto](https://alfonsohr98.github.io/tasktui/)
-tiene una réplica interactiva.
+Funciona en macOS y Linux (amd64 y arm64), descarga el binario de la última
+versión en `~/.local/bin` y no pide `sudo`. Variables opcionales:
+`TASKTUI_INSTALL_DIR` (otra carpeta) y `TASKTUI_VERSION` (una versión concreta).
 
-## Captura rápida
+Otras formas:
+
+- **Binarios:** en [GitHub Releases](https://github.com/alfonsoHR98/tasktui/releases).
+- **Con Go 1.27 o superior:**
+  `go install github.com/alfonsoHR98/tasktui/cmd/tasktui@latest`
+- **Desde el código:** `git clone https://github.com/alfonsoHR98/tasktui.git && cd tasktui && make install`
+
+¿Sin instalar nada? `tasktui demo` abre la TUI con tareas de ejemplo (no toca
+nada tuyo), y la [página del proyecto](https://alfonsohr98.github.io/tasktui/)
+tiene una réplica interactiva en el navegador.
+
+## Primeros pasos en la terminal
+
+```sh
+tasktui                                            # abre la TUI
+tasktui add Pagar luz mañana 18:00 p1 +Finanzas    # o desde la CLI
+tasktui list                                       # hoy y vencidas
+```
+
+Sin servidor, las tareas se guardan como Markdown compatible con
+[Obsidian Tasks](https://publish.obsidian.md/tasks/) en `~/.local/share/tasktui`.
+Para verlas en Obsidian, apunta la carpeta a tu vault:
+`tasktui dir ~/ruta/a/tu/vault/Tareas`. Más en [docs/modos.md](docs/modos.md).
+
+### Atajos clave
+
+| Tecla | Acción | Tecla | Acción |
+|---|---|---|---|
+| `j` `k` | moverse | `a` | añadir |
+| `h` `l` | barra lateral ↔ lista | `x` | completar / reabrir |
+| `gi` `gt` `gu` `ga` | Inbox · Hoy · Próximos · Todas | `e` | editar |
+| `/` | buscar | `s` | fecha, hora y límite |
+| `o` | detalle a pantalla completa (notas: `]` `[` `e` `x`) | `n` | añadir nota |
+| `J` `K` | desplazar el panel Detalle | `r` | recargar |
+| `u` | deshacer | `?` | todos los atajos |
+
+![Vista de todas las tareas](docs/img/todas.png)
+
+### Captura rápida
 
 ![Ventana de captura con vista previa](docs/img/captura.png)
 
@@ -59,45 +103,35 @@ tiene una réplica interactiva.
 La misma sintaxis sirve en la TUI, la CLI, la web, la API y el MCP.
 Tabla completa en [docs/uso.md](docs/uso.md).
 
-## Instalación
+## Tenerlo en línea
 
-Hay dos formas de usarlo. Puedes empezar con la primera y pasar a la segunda
-cuando quieras, sin perder tareas (`tasktui server push`).
+Con un servidor tuyo, las mismas tareas están en todas partes y se actualizan
+en vivo. Es un solo contenedor con la API, la página web y el MCP; las tareas
+viven en un archivo SQLite dentro de un volumen. Imagen:
+`ghcr.io/alfonsohr98/tasktui:latest`.
 
-### 1 · Solo terminal (sin servidor)
-
-```sh
-go install github.com/alfonsoHR98/tasktui/cmd/tasktui@latest
-tasktui                                            # abre la TUI
-tasktui add Pagar luz mañana 18:00 p1 +Finanzas    # o desde la CLI
-```
-
-Las tareas se guardan como Markdown compatible con
-[Obsidian Tasks](https://publish.obsidian.md/tasks/) en `~/.local/share/tasktui`.
-Para verlas en Obsidian, apunta la carpeta a tu vault:
-`tasktui dir ~/ruta/a/tu/vault/Tareas`. Más en [docs/modos.md](docs/modos.md).
-
-### 2 · Con tu propio servidor (Docker)
-
-El servidor es un solo contenedor con la API, la página web y el MCP; las
-tareas viven en un archivo SQLite dentro de un volumen.
+Pruébalo primero en tu máquina:
 
 ```sh
 git clone https://github.com/alfonsoHR98/tasktui.git && cd tasktui
 cp .env.example .env        # pon un API_TOKEN:  openssl rand -hex 24
-docker compose up -d --build
+docker compose up -d
+curl http://127.0.0.1:8787/api/health
 ```
 
-Abre `http://127.0.0.1:8787`, entra con tu token y conecta la terminal:
+Para usarlo fuera de casa necesitas HTTPS. Elige una opción:
 
-```sh
-tasktui server connect http://127.0.0.1:8787    # pide el token
-```
+| Opción | Cuándo | Puertos | Guía |
+|---|---|---|---|
+| **Docker + Cloudflare Tunnel** | Recomendada si es en casa o en una mini PC: HTTPS y dominio propio sin abrir puertos | ninguno | [servidor.md](docs/servidor.md#docker--cloudflare-tunnel-recomendado) |
+| **Dokploy o Coolify** | Ya tienes un panel de despliegue en tu servidor | los del panel | [servidor.md](docs/servidor.md#dokploy) |
+| **VPS + Caddy** | Un VPS con el dominio apuntando a él | 80 y 443 | [servidor.md](docs/servidor.md#vps-con-caddy) |
+| **Tailscale** | Solo tus dispositivos; claude.ai no llega, salvo con Funnel | ninguno | [servidor.md](docs/servidor.md#tailscale) |
 
-Para usarlo fuera de casa necesitas HTTPS: [docs/docker.md](docs/docker.md)
-explica Caddy, Cloudflare Tunnel y Tailscale, además de respaldos y
-actualizaciones. También puede ir en **Cloudflare Workers + D1**, gratis y sin
-servidor propio: [docs/cloudflare.md](docs/cloudflare.md).
+No expongas el puerto 8787 sin HTTPS: el token viajaría en claro.
+
+Ejemplo real: el autor lo corre en un servidor casero con Dokploy y un
+Cloudflare Tunnel, sin abrir puertos en el router.
 
 <details>
 <summary>Sin Docker: el servidor como binario</summary>
@@ -110,55 +144,78 @@ API_TOKEN=$(openssl rand -hex 24) DATABASE_PATH=./tasktui.db ./tasktui-server
 Go puro, sin cgo: corre igual en un VPS, una Raspberry Pi o tu Mac.
 </details>
 
-<details>
-<summary>Desde el código</summary>
+## Conectar
 
-```sh
-git clone https://github.com/alfonsoHR98/tasktui.git && cd tasktui
-make install      # instala tasktui en ~/go/bin
-make test
-```
-</details>
-
-## Cómo funciona
+Un servidor es la fuente de verdad y todos los clientes hablan la misma API.
 
 ```
  TUI / CLI ─┐
  Web (PWA) ─┼──  HTTPS + token  ──►  tasktui-server  ──►  SQLite
- Claude    ─┘  (MCP)                 API · web · MCP
+ Claude    ─┘  (MCP)                 API · web · MCP · eventos en vivo
 ```
 
-Un servidor es la fuente de verdad y todos los clientes hablan la misma API.
-La lógica (captura rápida, vistas, repeticiones) vive en un núcleo compartido,
-`internal/core`, así que una tarea se interpreta igual en todas partes. Sin
-servidor, ese mismo núcleo lee y escribe tus archivos `.md`.
+### TUI y CLI
+
+```sh
+tasktui server connect https://tareas.tu-dominio.com    # pide el token (sin eco)
+```
+
+Comprueba la salud del servidor, su versión y el token, avisa si hay
+sincronización en vivo y guarda la configuración. Rechaza `http://` salvo en
+localhost o Tailscale (o con `--insecure`). Para pasar tus tareas locales al
+servidor: `tasktui server push`.
+
+### Web e iPhone
+
+Abre la URL en el navegador, entra con tu token y, en el iPhone, Safari →
+Compartir → «Agregar a pantalla de inicio»: se instala como app (PWA). Se
+actualiza sola en vivo. La app nativa (`ios/`) sigue en desarrollo y todavía no
+recibe cambios en vivo. Ver [docs/web.md](docs/web.md).
+
+### Claude (MCP)
+
+Define `MCP_SECRET` en `.env` y añade en claude.ai (Ajustes → Conectores) la
+URL `https://tareas.tu-dominio.com/mcp/<MCP_SECRET>`, o en Claude Code:
+
+```sh
+claude mcp add --transport http tasktui https://tareas.tu-dominio.com/mcp/<MCP_SECRET>
+```
+
+Son 13 herramientas: listar, crear, editar, completar y borrar tareas, notas y
+proyectos. Lo que haga Claude llega en vivo a tu terminal y a la web.
+Ver [docs/mcp.md](docs/mcp.md).
+
+### En vivo
+
+El servidor avisa de cada cambio por SSE (`GET /api/events`). La TUI muestra
+`● en vivo` y se actualiza al instante cuando Claude, la web u otro dispositivo
+cambian algo. Si la conexión se cae, sondea cada 10 s; `r` recarga a mano.
+
+### Diagnóstico
+
+```sh
+tasktui server status                 # alias: doctor
+tasktui server status --mcp-secret S  # prueba también el MCP
+tasktui server status --json
+```
+
+Muestra con ✓/✗ la configuración, sus permisos, la salud, el token, si hay en
+vivo y la latencia.
 
 ## Qué incluye
 
 | | | Guía |
 |---|---|---|
-| **TUI** | tres paneles, detalle con descripción y notas, avance del día | [uso](docs/uso.md) |
+| **TUI** | tres paneles, detalle desplazable con descripción y notas editables, avance del día | [uso](docs/uso.md) |
 | **CLI** | cada comando acepta `--json`, para scripts y agentes | [uso](docs/uso.md#cli-scripts-y-claude) |
-| **Servidor** | API JSON con SQLite, en Docker o como binario | [docker](docs/docker.md) · [API](docs/api.md) |
-| **Página web** | PWA instalable servida por el mismo binario; lee sin conexión | [web](docs/web.md) |
-| **MCP** | Claude y otras IAs manejan tus tareas con las mismas reglas | [MCP](docs/mcp.md) |
+| **Servidor** | API JSON con SQLite y eventos en vivo, en Docker o como binario | [servidor](docs/servidor.md) · [docker](docs/docker.md) · [API](docs/api.md) |
+| **Página web** | PWA instalable servida por el mismo binario; en vivo y lee sin conexión | [web](docs/web.md) |
+| **MCP** | Claude y otras IAs manejan tus tareas con las mismas reglas (13 herramientas) | [MCP](docs/mcp.md) |
 | **Avisos en la Mac** | alerta nativa a la hora de la tarea, con Completar y Posponer | [abajo](#avisos-en-la-mac) |
-| **Respaldo** | `tasktui export` a Markdown y `/api/export` en JSON | [docker](docs/docker.md#datos-y-respaldos) |
+| **Respaldo** | `tasktui export` a Markdown y `/api/export` en JSON | [servidor](docs/servidor.md#respaldos) |
 
-La app nativa de iPhone (`ios/`) está en desarrollo y todavía no forma parte de
-una versión publicada; mientras tanto, la página web se instala en el celular.
-
-### Atajos principales
-
-| Tecla | Acción | Tecla | Acción |
-|---|---|---|---|
-| `j` `k` | moverse | `a` | añadir |
-| `h` `l` | barra lateral ↔ lista | `x` | completar / reabrir |
-| `gi` `gt` `gu` `ga` | Inbox · Hoy · Próximos · Todas | `e` | editar |
-| `/` | buscar | `s` | fecha, hora y límite |
-| `u` | deshacer | `?` | todos los atajos |
-
-![Vista de todas las tareas](docs/img/todas.png)
+La lógica (captura rápida, vistas, repeticiones) vive en un núcleo compartido,
+`internal/core`, así que una tarea se interpreta igual en todas partes.
 
 ### Avisos en la Mac
 
@@ -189,12 +246,14 @@ También `TASKTUI_THEME=ansi tasktui`. Todas las opciones y variables están en
 | | |
 |---|---|
 | [docs/uso.md](docs/uso.md) | captura rápida, atajos de la TUI, tema y CLI |
-| [docs/modos.md](docs/modos.md) | modo local y remoto, configuración, formato Markdown |
-| [docs/docker.md](docs/docker.md) | servidor autoalojado, HTTPS, respaldos, variables |
+| [docs/servidor.md](docs/servidor.md) | **tenerlo en línea**: Cloudflare Tunnel, Dokploy, Caddy, Tailscale, migrar y respaldar |
+| [docs/docker.md](docs/docker.md) | referencia de Docker: variables, volumen, imagen, actualizar |
 | [docs/mcp.md](docs/mcp.md) | conectar Claude u otra IA |
-| [docs/api.md](docs/api.md) | rutas de la API |
+| [docs/modos.md](docs/modos.md) | modo local y remoto, configuración, formato Markdown |
 | [docs/web.md](docs/web.md) | la página web / PWA |
+| [docs/api.md](docs/api.md) | rutas de la API |
 | [docs/ios.md](docs/ios.md) | la app de iPhone (en desarrollo) |
+| [docs/cloudflare.md](docs/cloudflare.md) | Worker de Cloudflare (heredado, obsoleto) |
 | [docs/desarrollo.md](docs/desarrollo.md) | estructura del código, pruebas y versiones |
 
 ## Seguridad
@@ -210,13 +269,15 @@ Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
 
 ## Hoja de ruta
 
-- **Siguiente:** binarios e imagen de Docker publicados con cada versión,
-  instalación con `brew`, avisos push en la página web.
+- **Siguiente:** instalación con `brew` (próximamente), avisos push en la
+  página web, sincronización en vivo en la app de iPhone.
 - **Después:** filtros guardados (`(hoy | vencidas) & #work`), subtareas y
-  reordenar desde la TUI, más temas de color, app de iPhone.
+  reordenar desde la TUI, más temas de color.
 - **Ideas abiertas:** otras bases además de SQLite, abrir la tarea en Obsidian.
 
-Lo ya publicado está en [CHANGELOG.md](CHANGELOG.md).
+Ya publicado: binarios en GitHub Releases, imagen en GHCR, `install.sh`,
+`server connect` y `server status`, sincronización en vivo y notas editables.
+Todo el detalle está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribuir
 

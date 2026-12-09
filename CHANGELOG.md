@@ -6,7 +6,21 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ## Sin publicar
 
+### TUI
+- El panel Detalle se desplaza (`J`/`K`, `ctrl+d`/`ctrl+u`, `pgup`/`pgdown`) e
+  indica cuánto contenido queda; `o` abre la tarea a pantalla completa.
+- Sincronización con el servidor cada 10 s (aunque se esté usando), al
+  recuperar el foco y con `r`; la descarga es asíncrona y la barra muestra la
+  antigüedad de los datos y los errores de conexión.
+- Deshacer (`u`) solo revierte lo que hizo la acción y no pisa tareas creadas o
+  editadas por otros (p. ej. el MCP).
+
+### Modo local
+- La nota recién añadida aparece al momento (antes faltaba hasta la siguiente
+  acción).
+
 ### Servidor
+- Servidor Go: versión 0.3.1, a la par del Worker.
 - Vuelve el servidor para **Cloudflare Workers + D1** (Rust, en `worker/`), con
   las mismas correcciones y herramientas que el servidor en Go, incluida
   `delete_project`. Los casos de `testdata/captura.json` se prueban en Go y en

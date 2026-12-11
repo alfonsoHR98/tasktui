@@ -58,12 +58,12 @@ func TestCompletar(t *testing.T) {
 	tk.ID = &id
 	tk.Notes = []Note{NewNote("rutina A", nil)}
 	tk.Due = d("2026-11-05").Ptr()
-	c := tk.Complete(d("2026-11-06"), "bbbbb")
+	c := tk.Complete(d("2026-11-06"), "bbbbb", "")
 	if c.Recurring() || !c.Simple.Done {
 		t.Fatal("debía completarse sin repetir")
 	}
 	tk.Recurrence, _ = ParseObsidian("every week on Monday")
-	c = tk.Complete(d("2026-11-06"), "bbbbb")
+	c = tk.Complete(d("2026-11-06"), "bbbbb", "")
 	if !c.Recurring() || *c.Next.ID != "aaaaa" || c.Next.Done || c.Next.Due.String() != "2026-11-09" {
 		t.Errorf("next mal: %+v", c.Next)
 	}
@@ -300,8 +300,8 @@ func TestVistaHoy(t *testing.T) {
 }
 
 func TestMCPTools(t *testing.T) {
-	if len(MCPTools()) != 13 {
-		t.Error("deben ser 13 herramientas")
+	if len(MCPTools()) != 14 {
+		t.Error("deben ser 14 herramientas")
 	}
 	c, err := PlanTool("list_tasks", map[string]any{"view": "+Niuko Consultores", "include_done": true})
 	if err != nil || c.Path != "/api/tasks?view=%2BNiuko+Consultores&all=1" {

@@ -95,7 +95,7 @@ func TestCompletarRecurrente(t *testing.T) {
 	tk.Recurrence, _ = core.ParseObsidian("every day")
 	tk.Due = core.Today().Ptr()
 	id, _ := s.Add(tk, core.Inbox)
-	if done, err := s.Toggle(id); err != nil || !done {
+	if done, err := s.Toggle(id, ""); err != nil || !done {
 		t.Fatalf("%v %v", done, err)
 	}
 	p, _ := s.Find(id)

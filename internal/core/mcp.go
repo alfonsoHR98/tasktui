@@ -30,7 +30,9 @@ const instrucciones = "Tareas personales del usuario (tasktui). Consulta con lis
 	"Usa create_project solo si el usuario pide un proyecto nuevo. " +
 	"Las fechas, horas y prioridades van en `text` con captura rápida («mañana 18:00 p1»). " +
 	"Para seguimiento de una tarea existente usa add_note en vez de crear otra; " +
-	"para corregir o quitar una nota usa edit_note o delete_note."
+	"para corregir o quitar una nota usa edit_note o delete_note. " +
+	"Al completar una tarea con complete_task, pasa `comment` si el usuario explicó cómo se resolvió. " +
+	"Para informes de lo hecho (con sus comentarios de cierre) usa work_log."
 
 type obj = map[string]any
 
@@ -48,9 +50,9 @@ func MCPTools() []obj {
 	id := str("Id de la tarea")
 	return []obj{
 		{"name": "list_tasks",
-			"description": "Lista tareas agrupadas. Vistas: today, inbox, upcoming, all, un proyecto con «+» delante (p. ej. «+Niuko Consultores») o una etiqueta («#casa»). Por defecto solo pendientes.",
+			"description": "Lista tareas agrupadas. Vistas: today, inbox, upcoming, all, log (Registro: solo las hechas, por fecha de cierre, con la más reciente primero), un proyecto con «+» delante (p. ej. «+Niuko Consultores») o una etiqueta («#casa»). Por defecto solo pendientes.",
 			"inputSchema": schema(obj{
-				"view":         str("today (por defecto), inbox, upcoming, all, +Nombre del proyecto o #etiqueta"),
+				"view":         str("today (por defecto), inbox, upcoming, all, log, +Nombre del proyecto o #etiqueta"),
 				"query":        str("Texto a buscar"),
 				"include_done": obj{"type": "boolean", "description": "Incluir las completadas"}})},
 		{"name": "get_task", "description": "Devuelve una tarea completa (descripción y notas incluidas).",
@@ -71,8 +73,9 @@ func MCPTools() []obj {
 				"no_date":     obj{"type": "boolean", "description": "Quita fecha, hora y repetición"},
 				"no_deadline": obj{"type": "boolean", "description": "Quita la fecha límite"}}, "id")},
 		{"name": "complete_task",
-			"description": "Completa una tarea, o la reabre si ya estaba completada. Si es recurrente crea la siguiente.",
-			"inputSchema": schema(obj{"id": id}, "id")},
+			"description": "Completa una tarea, o la reabre si ya estaba completada. Si es recurrente crea la siguiente. Con `comment` se guarda como nota de cierre y nunca reabre.",
+			"inputSchema": schema(obj{"id": id,
+				"comment": str("Cómo se cerró la tarea; se guarda como nota de cierre. Con comentario nunca reabre")}, "id")},
 		{"name": "add_note", "description": "Añade una nota de seguimiento con la fecha de hoy.",
 			"inputSchema": schema(obj{"id": id, "text": str("Nota")}, "id", "text")},
 		{"name": "edit_note", "description": "Cambia el texto de una nota de una tarea (conserva su fecha). n es la posición de la nota empezando en 1, en el orden en que get_task las devuelve.",
@@ -89,6 +92,12 @@ func MCPTools() []obj {
 			"inputSchema": schema(obj{"name": str("Nombre")}, "name")},
 		{"name": "list_labels", "description": "Lista las etiquetas con tareas pendientes.",
 			"inputSchema": schema(obj{})},
+		{"name": "work_log",
+			"description": "Informe de lo hecho: tareas completadas en un rango de fechas, agrupadas por proyecto, con su comentario de cierre; sirve para resúmenes de trabajo. Sin fechas devuelve solo hoy; si solo das `from`, hasta hoy.",
+			"inputSchema": schema(obj{
+				"from":    str("Primer día, AAAA-MM-DD (opcional; por defecto hoy)"),
+				"to":      str("Último día, AAAA-MM-DD (opcional; por defecto hoy)"),
+				"project": str("Solo este proyecto (nombre exacto de list_projects; opcional)")})},
 	}
 }
 
@@ -191,7 +200,11 @@ func PlanTool(name string, a obj) (MCPCall, error) {
 		}
 		return withID(func(id string) MCPCall { return MCPCall{"PATCH", "/api/tasks/" + pathEnc(id), b} })
 	case "complete_task":
-		return withID(func(id string) MCPCall { return MCPCall{"POST", "/api/tasks/" + pathEnc(id) + "/done", nil} })
+		var body any
+		if c, ok := argStr(a, "comment"); ok && strings.TrimSpace(c) != "" {
+			body = obj{"comment": c}
+		}
+		return withID(func(id string) MCPCall { return MCPCall{"POST", "/api/tasks/" + pathEnc(id) + "/done", body} })
 	case "add_note":
 		text, err := need(a, "text")
 		if err != nil {
@@ -235,6 +248,18 @@ func PlanTool(name string, a obj) (MCPCall, error) {
 		return MCPCall{"DELETE", "/api/projects?name=" + pathEnc(n), nil}, nil
 	case "list_labels":
 		return MCPCall{"GET", "/api/labels", nil}, nil
+	case "work_log":
+		var qs []string
+		for _, k := range []string{"from", "to", "project"} {
+			if v, ok := argStr(a, k); ok && strings.TrimSpace(v) != "" {
+				qs = append(qs, k+"="+enc(strings.TrimSpace(v)))
+			}
+		}
+		p := "/api/log"
+		if len(qs) > 0 {
+			p += "?" + strings.Join(qs, "&")
+		}
+		return MCPCall{"GET", p, nil}, nil
 	}
 	return MCPCall{}, fmt.Errorf("Herramienta desconocida «%s»", name)
 }

@@ -103,7 +103,7 @@ func Run(ctx context.Context, s store.Store, every time.Duration, log func(strin
 			go func(d Due) {
 				switch Alert(d) {
 				case "Completar":
-					if _, err := s.Toggle(d.ID); err != nil {
+					if _, err := s.Toggle(d.ID, ""); err != nil {
 						log("no pude completar: " + err.Error())
 					}
 				case "Posponer 10 min":

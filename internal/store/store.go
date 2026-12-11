@@ -40,8 +40,13 @@ type Store interface {
 	Add(t *core.Task, project string) (string, error)
 	// Update modifica una tarea. Si cambia Project, se mueve.
 	Update(id string, f func(*core.Task)) error
-	// Toggle completa o reabre; devuelve true si quedó completada.
-	Toggle(id string) (bool, error)
+	// Toggle completa o reabre; devuelve true si quedó completada. Con comentario
+	// (no en blanco) guarda una nota de cierre y NUNCA reabre: si la tarea ya
+	// estaba hecha (p. ej. la cerró otro dispositivo) solo añade la nota.
+	Toggle(id, comment string) (bool, error)
+	// Batch agrupa varias operaciones. En archivos solo ejecuta f; en remoto
+	// descarga una vez al empezar y otra al terminar, no tras cada cambio.
+	Batch(f func() error) error
 	Delete(id string) error
 	// DeleteProject borra el proyecto y todas sus tareas; devuelve cuántas tareas.
 	// Inbox no se puede eliminar.

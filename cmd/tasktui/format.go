@@ -10,7 +10,10 @@ import (
 )
 
 // taskPlain es la línea de texto de una tarea para la CLI.
-func taskPlain(t *core.Task, showProject bool) string {
+func taskPlain(t *core.Task, showProject bool) string { return taskLine(t, showProject, false) }
+
+// taskLine es taskPlain; con closing añade «— comentario» (el de cierre) tras el título.
+func taskLine(t *core.Task, showProject, closing bool) string {
 	today := core.Today()
 	check := "○"
 	if t.Done {
@@ -32,6 +35,9 @@ func taskPlain(t *core.Task, showProject bool) string {
 		id = *t.ID
 	}
 	s := fmt.Sprintf("%-6s %s %s %-8s %s", id, check, prio, due, t.Text)
+	if c := t.ClosingComment(); closing && c != "" {
+		s += " — " + c
+	}
 	if t.Deadline != nil {
 		s += " 🎯" + core.Rel(*t.Deadline, today)
 	}

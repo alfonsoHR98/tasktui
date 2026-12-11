@@ -159,7 +159,7 @@ func (d *DB) route(tzMin int, method, pathAndQuery string, raw []byte) (result, 
 			return ok(map[string]string{"deleted": id})
 		}
 	case method == "POST" && len(parts) == 3 && parts[0] == "tasks" && parts[2] == "done":
-		return d.toggle(q, tzMin, parts[1])
+		return d.toggle(q, tzMin, parts[1], raw)
 	case method == "POST" && len(parts) == 3 && parts[0] == "tasks" && parts[2] == "notes":
 		return d.addNote(q, tzMin, parts[1], raw)
 	case (method == "PATCH" || method == "DELETE") && len(parts) == 4 && parts[0] == "tasks" && parts[2] == "notes":
@@ -170,6 +170,8 @@ func (d *DB) route(tzMin int, method, pathAndQuery string, raw []byte) (result, 
 		return d.createProject(raw)
 	case method == "DELETE" && len(parts) == 1 && parts[0] == "projects":
 		return d.deleteProjectAPI(q)
+	case method == "GET" && len(parts) == 1 && parts[0] == "log":
+		return d.log(q, tzMin)
 	case method == "GET" && len(parts) == 1 && parts[0] == "labels":
 		return d.labels()
 	case method == "GET" && len(parts) == 1 && parts[0] == "export":
@@ -187,7 +189,7 @@ func (d *DB) list(q query, tzMin int) (result, *APIError) {
 	}
 	view, okView := core.ParseView(name)
 	if !okView {
-		return result{}, bad(fmt.Sprintf("Vista desconocida «%s». Usa: today, inbox, upcoming, all, +Proyecto, #etiqueta", name))
+		return result{}, bad(fmt.Sprintf("Vista desconocida «%s». Usa: today, inbox, upcoming, all, log, +Proyecto, #etiqueta", name))
 	}
 	allS, _ := q.param("all")
 	showDone := allS == "1" || allS == "true"
@@ -400,7 +402,17 @@ func (d *DB) put(id string, raw []byte) (result, *APIError) {
 	return ok(dto(t))
 }
 
-func (d *DB) toggle(q query, tzMin int, id string) (result, *APIError) {
+// toggle completa o reabre. El cuerpo es opcional: {"comment": "…"} (alias
+// «comentario») guarda una nota de cierre y NUNCA reabre; si la tarea ya estaba
+// hecha solo añade la nota. Cuerpo vacío o null: como siempre.
+func (d *DB) toggle(q query, tzMin int, id string, raw []byte) (result, *APIError) {
+	var b struct{ Comment, Comentario string }
+	if trimmed := strings.TrimSpace(string(raw)); trimmed != "" && trimmed != "null" {
+		if e := decode(raw, &b, "Se esperaba {\"comment\": \"…\"} o un cuerpo vacío"); e != nil {
+			return result{}, e
+		}
+	}
+	comment := strings.TrimSpace(first(b.Comment, b.Comentario))
 	hoy := today(q, tzMin)
 	t, err := d.get(id)
 	if err != nil {
@@ -410,17 +422,21 @@ func (d *DB) toggle(q query, tzMin int, id string) (result, *APIError) {
 		return result{}, notFound(id)
 	}
 	if t.Done {
-		t.SetDone(false, hoy)
+		if comment != "" {
+			t.Notes = append(t.Notes, core.NewClosingNote(comment, hoy.Ptr()))
+		} else {
+			t.SetDone(false, hoy)
+		}
 		if err := d.save(t); err != nil {
 			return result{}, internal(err)
 		}
-		return ok(map[string]any{"task": dto(t), "completed": false})
+		return ok(map[string]any{"task": dto(t), "completed": t.Done})
 	}
 	doneID, err := d.uniqueID()
 	if err != nil {
 		return result{}, internal(err)
 	}
-	c := t.Complete(hoy, doneID)
+	c := t.Complete(hoy, doneID, comment)
 	if !c.Recurring() {
 		if err := d.save(c.Simple); err != nil {
 			return result{}, internal(err)
@@ -434,6 +450,40 @@ func (d *DB) toggle(q query, tzMin int, id string) (result, *APIError) {
 		return result{}, internal(err)
 	}
 	return ok(map[string]any{"task": dto(c.Next), "completed": true, "occurrence": dto(c.Done)})
+}
+
+// log devuelve lo hecho entre ?from= y ?to= (por defecto hoy), con ?project= opcional.
+func (d *DB) log(q query, tzMin int) (result, *APIError) {
+	hoy := today(q, tzMin)
+	from, to, err := core.LogRange(false, false, q["from"], q["to"], hoy)
+	if err != nil {
+		return result{}, bad(err.Error())
+	}
+	tasks, err := d.all()
+	if err != nil {
+		return result{}, internal(err)
+	}
+	projects, err := d.projects()
+	if err != nil {
+		return result{}, internal(err)
+	}
+	project := strings.TrimSpace(q["project"])
+	if project != "" {
+		p, found := core.MatchProject(projects, project)
+		if !found {
+			msg := fmt.Sprintf("No existe el proyecto «%s».", core.CleanProjectName(project))
+			if s := core.SuggestProjects(projects, project); len(s) > 0 {
+				msg += fmt.Sprintf(" ¿Quisiste decir «%s»?", strings.Join(s, "», «"))
+			}
+			return result{}, bad(msg)
+		}
+		project = p
+	}
+	r := core.BuildReport(tasks, projects, from, to, project)
+	return ok(struct {
+		core.Report
+		Markdown string `json:"markdown"`
+	}{r, r.Markdown()})
 }
 
 func (d *DB) addNote(q query, tzMin int, id string, raw []byte) (result, *APIError) {

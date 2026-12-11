@@ -147,6 +147,9 @@ type RemoteStore struct {
 	tasks    []*core.Task
 	projects []string
 	cache    string
+	// hold: dentro de Batch, Reload no descarga (la memoria se mantiene al día con
+	// las respuestas del servidor y se descarga una vez al terminar).
+	hold bool
 	// Offline: la última lectura falló y se muestran datos de la caché.
 	Offline bool
 }
@@ -214,7 +217,11 @@ func (r *RemoteStore) set(ex Export) {
 	r.projects = ex.Projects
 }
 
+// Reload descarga todo del servidor (no hace nada dentro de un Batch).
 func (r *RemoteStore) Reload() error {
+	if r.hold {
+		return nil
+	}
 	ex, err := r.client.Export()
 	if err != nil {
 		return err
@@ -293,6 +300,8 @@ func (r *RemoteStore) Add(t *core.Task, project string) (string, error) {
 	if err := r.put(t); err != nil {
 		return "", err
 	}
+	r.tasks = append(r.tasks, t.Clone())
+	r.addProject(t.Project)
 	return id, r.Reload()
 }
 
@@ -312,21 +321,166 @@ func (r *RemoteStore) Update(id string, f func(*core.Task)) error {
 	if err := r.put(t); err != nil {
 		return err
 	}
+	r.replace(id, t)
+	r.addProject(t.Project)
 	return r.Reload()
 }
 
-func (r *RemoteStore) Toggle(id string) (bool, error) {
-	v, err := r.client.Post("tasks/"+url.PathEscape(id)+"/done", nil)
+// Toggle alterna completada/pendiente; devuelve true si quedó completada. Con
+// comentario (no en blanco) guarda la nota de cierre y nunca reabre. Un servidor
+// antiguo (sin «comment») reabriría una tarea ya hecha y se quedaría sin la nota;
+// por eso se comprueba antes y después, y la nota se guarda con POST notes.
+func (r *RemoteStore) Toggle(id, comment string) (bool, error) {
+	var body any
+	closing := core.NewClosingNote(comment, nil)
+	if strings.TrimSpace(comment) != "" {
+		if err := r.Reload(); err != nil {
+			return false, err
+		}
+		if i := r.find(id); i >= 0 && r.tasks[i].Done {
+			// Ya hecha (p. ej. por otro dispositivo): solo la nota, sin llamar a /done.
+			return true, r.postClosing(id, closing.Text)
+		}
+		body = map[string]string{"comment": comment}
+	}
+	v, err := r.client.Post("tasks/"+url.PathEscape(id)+"/done", body)
 	if err != nil {
 		return false, err
 	}
 	done, _ := v["completed"].(bool)
+	r.applyResponse(v)
+	if body != nil && done && !closedWith(v, closing.Text) {
+		// Servidor antiguo: ignoró el comentario. La nota va a la ocurrencia hecha
+		// si la hay y, si no, a la tarea.
+		target := id
+		if occ, ok := v["occurrence"].(map[string]any); ok {
+			if oid, ok := occ["id"].(string); ok && oid != "" {
+				target = oid
+			}
+		}
+		if err := r.postClosing(target, closing.Text); err != nil {
+			return done, err
+		}
+		return done, nil
+	}
 	return done, r.Reload()
+}
+
+// postClosing guarda la nota de cierre con POST tasks/<id>/notes y recarga.
+func (r *RemoteStore) postClosing(id, text string) error {
+	v, err := r.client.Post("tasks/"+url.PathEscape(id)+"/notes", map[string]string{"text": text})
+	if err != nil {
+		return err
+	}
+	r.applyTask(v)
+	return r.Reload()
+}
+
+// closedWith dice si la respuesta de /done ya trae la nota de cierre: la última nota
+// de la ocurrencia hecha (si la hay) o, si no, de la tarea. (Solo la última: la
+// pendiente de una recurrente puede conservar un cierre anterior con el mismo texto.)
+func closedWith(v map[string]any, text string) bool {
+	m, _ := v["task"].(map[string]any)
+	if occ, ok := v["occurrence"].(map[string]any); ok {
+		m = occ
+	}
+	notes, _ := m["notes"].([]any)
+	if len(notes) == 0 {
+		return false
+	}
+	switch n := notes[len(notes)-1].(type) {
+	case string:
+		return n == text
+	case map[string]any:
+		t, _ := n["text"].(string)
+		return t == text
+	}
+	return false
+}
+
+// Memoria al día sin descargar: se usa dentro de un Batch (fuera, Reload las pisa
+// con lo que hay en el servidor).
+
+// replace sustituye en memoria la tarea con ese id.
+func (r *RemoteStore) replace(id string, t *core.Task) {
+	if i := r.find(id); i >= 0 {
+		r.tasks[i] = t.Clone()
+	}
+}
+
+func (r *RemoteStore) addProject(name string) {
+	if name != "" && !hasProject(r.projects, name) {
+		r.projects = append(r.projects, name)
+	}
+}
+
+func hasProject(projects []string, name string) bool {
+	_, ok := core.MatchProject(projects, name)
+	return ok
+}
+
+// asTask lee una tarea de una respuesta JSON del servidor.
+func asTask(v any) *core.Task {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return nil
+	}
+	var d core.TaskDTO
+	if json.Unmarshal(b, &d) != nil || d.ID == nil {
+		return nil
+	}
+	return core.FromDTO(&d)
+}
+
+// applyTask guarda en memoria la tarea que devolvió el servidor.
+func (r *RemoteStore) applyTask(v any) {
+	if t := asTask(v); t != nil {
+		r.replace(*t.ID, t)
+	}
+}
+
+// applyResponse aplica la respuesta de /done: la tarea y, si se repite, la
+// ocurrencia hecha (id nuevo).
+func (r *RemoteStore) applyResponse(v map[string]any) {
+	r.applyTask(v["task"])
+	if occ := asTask(v["occurrence"]); occ != nil && r.find(*occ.ID) < 0 {
+		r.tasks = append(r.tasks, occ)
+	}
+}
+
+// Batch agrupa operaciones: una descarga al empezar, ninguna entre ellas y otra al
+// terminar (también si f falla o entra en pánico). N cambios = N escrituras + 2
+// descargas. Dentro del lote la memoria se actualiza con la respuesta de cada
+// escritura (no se vuelve a descargar), así que operaciones seguidas sobre la misma
+// tarea o sobre otras ven el cambio anterior. Devuelve el error de f o, si no, el
+// de la descarga final.
+func (r *RemoteStore) Batch(f func() error) (err error) {
+	if r.hold { // anidado: ya hay un lote en curso
+		return f()
+	}
+	if err := r.Reload(); err != nil {
+		return err
+	}
+	r.hold = true
+	defer func() {
+		r.hold = false
+		if rerr := r.Reload(); err == nil {
+			err = rerr
+		}
+	}()
+	return f()
 }
 
 func (r *RemoteStore) Delete(id string) error {
 	if err := r.client.Delete("tasks/" + url.PathEscape(id)); err != nil {
 		return err
+	}
+	if i := r.find(id); i >= 0 {
+		r.tasks = append(r.tasks[:i:i], r.tasks[i+1:]...)
 	}
 	return r.Reload()
 }
@@ -340,6 +494,20 @@ func (r *RemoteStore) DeleteProject(name string) (int, error) {
 		return 0, err
 	}
 	n, _ := v["tasks"].(float64)
+	keep := r.tasks[:0:0]
+	for _, t := range r.tasks {
+		if !core.SameProject(t.Project, name) {
+			keep = append(keep, t)
+		}
+	}
+	r.tasks = keep
+	var ps []string
+	for _, p := range r.projects {
+		if !core.SameProject(p, name) {
+			ps = append(ps, p)
+		}
+	}
+	r.projects = ps
 	return int(n), r.Reload()
 }
 
@@ -347,9 +515,11 @@ func (r *RemoteStore) AddNote(id, text string) error {
 	if strings.TrimSpace(text) == "" {
 		return errors.New("La nota está vacía")
 	}
-	if _, err := r.client.Post("tasks/"+url.PathEscape(id)+"/notes", map[string]string{"text": text}); err != nil {
+	v, err := r.client.Post("tasks/"+url.PathEscape(id)+"/notes", map[string]string{"text": text})
+	if err != nil {
 		return err
 	}
+	r.applyTask(v)
 	return r.Reload()
 }
 
@@ -360,9 +530,11 @@ func (r *RemoteStore) EditNote(id string, n int, text string) error {
 	if n < 1 {
 		return fmt.Errorf("Número de nota inválido: %d", n)
 	}
-	if _, _, err := r.client.do("PATCH", fmt.Sprintf("tasks/%s/notes/%d", url.PathEscape(id), n), map[string]string{"text": text}); err != nil {
+	v, _, err := r.client.do("PATCH", fmt.Sprintf("tasks/%s/notes/%d", url.PathEscape(id), n), map[string]string{"text": text})
+	if err != nil {
 		return err
 	}
+	r.applyTask(v)
 	return r.Reload()
 }
 
@@ -370,9 +542,11 @@ func (r *RemoteStore) DeleteNote(id string, n int) error {
 	if n < 1 {
 		return fmt.Errorf("Número de nota inválido: %d", n)
 	}
-	if err := r.client.Delete(fmt.Sprintf("tasks/%s/notes/%d", url.PathEscape(id), n)); err != nil {
+	v, _, err := r.client.do("DELETE", fmt.Sprintf("tasks/%s/notes/%d", url.PathEscape(id), n), nil)
+	if err != nil {
 		return err
 	}
+	r.applyTask(v)
 	return r.Reload()
 }
 

@@ -73,7 +73,7 @@ func newRoot() *cobra.Command {
 	root.PersistentFlags().BoolVar(&a.json, "json", false, "Salida en JSON (para scripts y para Claude)")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.AddCommand(
-		cmdAdd(a), cmdList(a), cmdShow(a), cmdDone(a), cmdEdit(a), cmdDescribe(a), cmdNote(a), cmdRm(a),
+		cmdAdd(a), cmdList(a), cmdLog(a), cmdShow(a), cmdDone(a), cmdEdit(a), cmdDescribe(a), cmdNote(a), cmdRm(a),
 		cmdProjects(a), cmdLabels(a), cmdDir(), cmdServer(a), cmdExport(a), cmdNotify(a), cmdDemo(),
 	)
 	return root
@@ -149,7 +149,7 @@ func cmdList(a *app) *cobra.Command {
 	c := &cobra.Command{
 		Use:     "list [vista]",
 		Aliases: []string{"ls"},
-		Short:   "Lista tareas: today (por defecto), inbox, upcoming, all, +Proyecto, #etiqueta",
+		Short:   "Lista tareas: today (por defecto), inbox, upcoming, all, log (hechas), +Proyecto, #etiqueta",
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.open()
@@ -160,7 +160,7 @@ func cmdList(a *app) *cobra.Command {
 			if len(args) == 1 {
 				v, ok := core.ParseView(args[0])
 				if !ok {
-					return fmt.Errorf("Vista desconocida «%s». Usa: today, inbox, upcoming, all, +Proyecto, #etiqueta", args[0])
+					return fmt.Errorf("Vista desconocida «%s». Usa: today, inbox, upcoming, all, log, +Proyecto, #etiqueta", args[0])
 				}
 				view = v
 			}
@@ -179,7 +179,11 @@ func cmdList(a *app) *cobra.Command {
 				return nil
 			}
 			if len(groups) == 0 {
-				fmt.Println("Nada pendiente en", view.Title())
+				if view.Kind == core.ViewLog {
+					fmt.Println("Nada hecho todavía")
+				} else {
+					fmt.Println("Nada pendiente en", view.Title())
+				}
 			}
 			for _, g := range groups {
 				if g.Title != nil {
@@ -187,7 +191,7 @@ func cmdList(a *app) *cobra.Command {
 				}
 				for _, p := range g.Items {
 					if t := s.TaskAt(p); t != nil {
-						fmt.Println(" ", taskPlain(t, showProject))
+						fmt.Println(" ", taskLine(t, showProject, view.Kind == core.ViewLog))
 					}
 				}
 			}
@@ -240,29 +244,97 @@ func cmdShow(a *app) *cobra.Command {
 }
 
 func cmdDone(a *app) *cobra.Command {
-	return &cobra.Command{
-		Use:   "done <id…>",
-		Short: "Completa (o reabre) tareas por id",
-		Args:  cobra.MinimumNArgs(1),
+	var message string
+	c := &cobra.Command{
+		Use:   "done <id…> [-m comentario]",
+		Short: "Completa (o reabre) tareas por id; con -m guarda cómo se cerró",
+		Long: `Completa tareas por id, o las reabre si ya estaban completadas.
+
+Con -m/--message se guarda un comentario de cierre (una nota que empieza por «✓»)
+y la tarea nunca se reabre: si ya estaba hecha, solo se añade la nota. Con varias
+ids, el mismo comentario va a todas.
+
+  tasktui done a1b2c -m "Pagado con la tarjeta de la empresa"`,
+		Args: cobra.MinimumNArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			s, err := a.open()
 			if err != nil {
 				return err
 			}
-			for _, id := range args {
-				done, err := s.Toggle(id)
-				if err != nil {
-					return err
+			return s.Batch(func() error {
+				for _, id := range args {
+					done, err := s.Toggle(id, message)
+					if err != nil {
+						return err
+					}
+					if done {
+						fmt.Println("✓ completada", id)
+					} else {
+						fmt.Println("○ reabierta", id)
+					}
 				}
-				if done {
-					fmt.Println("✓ completada", id)
-				} else {
-					fmt.Println("○ reabierta", id)
-				}
+				return nil
+			})
+		},
+	}
+	c.Flags().StringVarP(&message, "message", "m", "", "Comentario de cierre (no reabre la tarea)")
+	return c
+}
+
+// cmdLog muestra lo hecho en un rango: por defecto hoy.
+func cmdLog(a *app) *cobra.Command {
+	var week, month bool
+	var from, to, project string
+	c := &cobra.Command{
+		Use:   "log",
+		Short: "Informe de lo hecho (por defecto hoy), con sus comentarios de cierre",
+		Long: `Muestra las tareas hechas en un rango, agrupadas por proyecto y con su comentario
+de cierre, en Markdown (o JSON con --json). Por defecto, hoy.
+
+  tasktui log --week                      de lunes a hoy
+  tasktui log --month --project Trabajo   del día 1 a hoy, solo un proyecto
+  tasktui log --from 2026-12-01 --to 2026-12-07`,
+		Args: cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			f, t, err := core.LogRange(week, month, from, to, core.Today())
+			if err != nil {
+				return err
 			}
+			s, err := a.open()
+			if err != nil {
+				return err
+			}
+			if project = strings.TrimSpace(strings.TrimPrefix(project, "+")); project != "" {
+				p, ok := core.MatchProject(s.Projects(), project)
+				if !ok {
+					msg := fmt.Sprintf("No existe el proyecto «%s»", core.CleanProjectName(project))
+					if sug := core.SuggestProjects(s.Projects(), project); len(sug) > 0 {
+						msg += fmt.Sprintf(". ¿Quisiste decir «%s»?", strings.Join(sug, "», «"))
+					}
+					return errors.New(msg)
+				}
+				project = p
+			}
+			entries := s.Tasks()
+			tasks := make([]*core.Task, len(entries))
+			for i, e := range entries {
+				tasks[i] = e.Task
+			}
+			r := core.BuildReport(tasks, s.Projects(), f, t, project)
+			if a.json {
+				printJSON(r)
+				return nil
+			}
+			fmt.Print(r.Markdown())
 			return nil
 		},
 	}
+	c.Flags().BoolVar(&week, "week", false, "De lunes a hoy")
+	c.Flags().BoolVar(&month, "month", false, "Del día 1 del mes a hoy")
+	c.Flags().StringVar(&from, "from", "", "Primer día (AAAA-MM-DD)")
+	c.Flags().StringVar(&to, "to", "", "Último día (AAAA-MM-DD; por defecto hoy)")
+	c.Flags().StringVar(&project, "project", "", "Solo este proyecto")
+	return c
 }
 
 func cmdEdit(a *app) *cobra.Command {

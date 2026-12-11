@@ -456,9 +456,13 @@ func (s *FileStore) AddNote(id, text string) error {
 	if err != nil {
 		return err
 	}
+	return s.appendNote(p, core.NewNote(text, core.Today().Ptr()))
+}
+
+// appendNote añade la nota al final del bloque de la tarea en p y escribe el archivo.
+func (s *FileStore) appendNote(p Pos, note core.Note) error {
 	end := s.blockEnd(p)
 	t := s.TaskAt(p)
-	note := core.NewNote(text, core.Today().Ptr())
 	d := s.docs[p.A]
 	d.lines = insertLines(d.lines, end, line{other: NoteLine(t.Indent, note)})
 	// Mantiene la tarea en memoria al día: sin esto la nota solo aparecería tras recargar.
@@ -580,10 +584,14 @@ func (s *FileStore) Update(id string, f func(*core.Task)) error {
 	return s.write(target)
 }
 
+// Batch en archivos solo ejecuta f: cada operación ya recarga desde disco.
+func (s *FileStore) Batch(f func() error) error { return f() }
+
 // Toggle alterna completada/pendiente; devuelve true si quedó completada. Si se
 // repite, la tarea pendiente conserva el id y avanza de fecha (como Obsidian Tasks,
-// la ocurrencia hecha queda debajo).
-func (s *FileStore) Toggle(id string) (bool, error) {
+// la ocurrencia hecha queda debajo). Con comentario escribe la nota de cierre bajo
+// la tarea (o bajo la ocurrencia hecha, si se repite) y nunca reabre.
+func (s *FileStore) Toggle(id, comment string) (bool, error) {
 	if err := s.Reload(); err != nil {
 		return false, err
 	}
@@ -593,19 +601,32 @@ func (s *FileStore) Toggle(id string) (bool, error) {
 	}
 	t := s.TaskAt(p).Clone()
 	today := core.Today()
+	withNote := strings.TrimSpace(comment) != ""
 	if t.Done {
+		if withNote {
+			return true, s.appendNote(p, core.NewClosingNote(comment, today.Ptr()))
+		}
 		t.SetDone(false, today)
 		s.setTask(p, t)
 		return false, s.write(p.A)
 	}
-	c := t.Complete(today, GenID(s.ids()))
+	c := t.Complete(today, GenID(s.ids()), comment)
+	end := s.blockEnd(p) // antes de cambiar la tarea: el bloque es el de la pendiente
+	d := s.docs[p.A]
 	if !c.Recurring() {
 		s.setTask(p, c.Simple)
+		if withNote {
+			// La nota de cierre es la última: va al final del bloque.
+			d.lines = insertLines(d.lines, end, line{other: NoteLine(t.Indent, c.Simple.Notes[len(c.Simple.Notes)-1])})
+		}
 	} else {
-		end := s.blockEnd(p)
 		s.setTask(p, c.Next)
-		d := s.docs[p.A]
-		d.lines = insertLines(d.lines, end, line{task: c.Done})
+		// La ocurrencia hecha (con la sangría de la tarea) y su bloque: su nota de cierre.
+		ins := []line{{task: c.Done}}
+		for _, b := range BlockLines(c.Done) {
+			ins = append(ins, line{other: b})
+		}
+		d.lines = insertLines(d.lines, end, ins...)
 	}
 	return true, s.write(p.A)
 }

@@ -948,7 +948,7 @@ func (m *model) onTaskKey(key string) tea.Cmd {
 	case "x", "space":
 		task := t.Clone()
 		m.mutate(func(s store.Store) (string, string, error) {
-			done, err := s.Toggle(id)
+			done, err := s.Toggle(id, "")
 			switch {
 			case err != nil:
 				return "", "", err

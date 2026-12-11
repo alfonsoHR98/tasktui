@@ -15,6 +15,8 @@ const (
 	ViewAll
 	ViewProject
 	ViewLabel
+	// ViewLog (Registro) va al final para no cambiar los valores de las demás.
+	ViewLog
 )
 
 // View es qué tareas se muestran: Inbox, Hoy, Próximos, Todas, un proyecto o una etiqueta.
@@ -36,12 +38,14 @@ func (v View) Title() string {
 		return "Todas"
 	case ViewProject:
 		return v.Name
+	case ViewLog:
+		return "Registro"
 	default:
 		return "#" + v.Name
 	}
 }
 
-// ParseView lee «hoy», «inbox», «proximos», «todas», «+Proyecto», «#etiqueta».
+// ParseView lee «hoy», «inbox», «proximos», «todas», «registro», «+Proyecto», «#etiqueta».
 func ParseView(s string) (View, bool) {
 	switch strings.ToLower(s) {
 	case "hoy", "today":
@@ -52,6 +56,8 @@ func ParseView(s string) (View, bool) {
 		return View{Kind: ViewUpcoming}, true
 	case "todas", "todo", "all":
 		return View{Kind: ViewAll}, true
+	case "log", "registro", "done", "hechas":
+		return View{Kind: ViewLog}, true
 	}
 	if p, ok := strings.CutPrefix(s, "+"); ok {
 		return View{Kind: ViewProject, Name: CleanProjectName(p)}, true
@@ -76,12 +82,27 @@ type Group struct {
 
 func title(s string) *string { return &s }
 
+// foldText deja un texto libre en minúsculas y sin acentos, para buscar. No usa
+// ProjectKey: ese además limpia comillas y «_», que en un texto libre sí cuentan.
+func foldText(s string) string { return fold.Replace(strings.ToLower(s)) }
+
+// matchesQuery busca q (ya pasado por foldText) en el título, el proyecto, las
+// etiquetas, la descripción, las notas y el id. Varias palabras son una subcadena.
 func matchesQuery(t *Task, q string) bool {
-	if q == "" || strings.Contains(strings.ToLower(t.Text), q) || strings.Contains(strings.ToLower(t.Project), q) {
+	if q == "" {
+		return true
+	}
+	has := func(s string) bool { return strings.Contains(foldText(s), q) }
+	if has(t.Text) || has(t.Project) || has(t.Description) || (t.ID != nil && has(*t.ID)) {
 		return true
 	}
 	for _, l := range t.Labels {
-		if strings.Contains(strings.ToLower(l), q) {
+		if has(l) {
+			return true
+		}
+	}
+	for _, n := range t.Notes {
+		if has(n.Text) {
 			return true
 		}
 	}
@@ -172,7 +193,7 @@ func Projects(tasks []*Task) []string {
 // BuildView arma una vista. tasks va en el orden en que aparecen (archivo y línea);
 // projects en el orden de la vista Todas (ver Projects).
 func BuildView(tasks []Item, projects []string, view View, today Date, showDone bool, query string) []Group {
-	q := strings.ToLower(query)
+	q := foldText(query)
 	visible := func(t *Task) bool { return (showDone || !t.Done) && matchesQuery(t, q) }
 	var groups []Group
 
@@ -249,6 +270,28 @@ func BuildView(tasks []Item, projects []string, view View, today Date, showDone 
 				}
 			}
 			groups = append(groups, Group{Title: title(p), Items: keys})
+		}
+	case ViewLog:
+		// Solo hechas, de la más reciente a la más antigua; no depende de showDone.
+		var done []Item
+		for _, it := range tasks {
+			if it.Task.Done && matchesQuery(it.Task, q) {
+				done = append(done, it)
+			}
+		}
+		sort.SliceStable(done, func(i, j int) bool {
+			a, b := done[i].Task.DoneDate, done[j].Task.DoneDate
+			if a == nil || b == nil {
+				return a != nil && b == nil // sin fecha de cierre, al final
+			}
+			return a.After(*b)
+		})
+		for _, it := range done {
+			if it.Task.DoneDate == nil {
+				pushGrouped(&groups, title("Sin fecha de cierre"), it.Key)
+			} else {
+				pushGrouped(&groups, title(Long(*it.Task.DoneDate, today)), it.Key)
+			}
 		}
 	case ViewLabel:
 		l := strings.ToLower(view.Name)

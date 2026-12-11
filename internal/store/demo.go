@@ -9,7 +9,8 @@ func SeedDemo(s Store, today core.Date) error {
 		quick, desc string
 		notes       []string
 		done        bool
-		late        int // días de atraso
+		closing     string // comentario de cierre de las hechas
+		late        int    // días de atraso
 	}
 	items := []item{
 		{quick: "Renovar el dominio hoy p1 +Trabajo #web limit hoy", late: 1, desc: "Vence el registro; pagar dos años de una vez.", notes: []string{"El cobro automático falló, hay que hacerlo a mano"}},
@@ -25,7 +26,7 @@ func SeedDemo(s Store, today core.Date) error {
 		{quick: "Planear las vacaciones de diciembre p3 +Casa"},
 		{quick: "Declaración mensual 17/12 p2 +Finanzas limit 17/12"},
 		{quick: "Ordenar el escritorio #casa"},
-		{quick: "Enviar la factura de octubre hoy +Finanzas", done: true},
+		{quick: "Enviar la factura de octubre hoy +Finanzas", done: true, closing: "Enviada por correo; el cliente confirmó de recibido"},
 		{quick: "Sacar la basura hoy #casa", done: true},
 	}
 	for _, it := range items {
@@ -47,7 +48,7 @@ func SeedDemo(s Store, today core.Date) error {
 			}
 		}
 		if it.done {
-			if _, err := s.Toggle(id); err != nil {
+			if _, err := s.Toggle(id, it.closing); err != nil {
 				return err
 			}
 		}

@@ -197,6 +197,28 @@ func NewNote(text string, date *Date) Note {
 	return Note{Date: date, Text: strings.TrimSpace(text)}
 }
 
+// CloseMark abre el texto de una nota de cierre: el comentario con que se
+// completó una tarea. Es una nota normal con fecha (sin campo nuevo ni migración),
+// así funciona igual en Markdown, SQLite, web e iPhone.
+const CloseMark = "✓ "
+
+// NewClosingNote crea la nota de cierre. Una nota es una línea del .md: el
+// comentario se aplana a una sola línea, y la marca no se duplica si ya viene.
+func NewClosingNote(comment string, date *Date) Note {
+	c := strings.Join(strings.Fields(comment), " ")
+	c = strings.TrimSpace(strings.TrimPrefix(c, strings.TrimSpace(CloseMark)))
+	return Note{Date: date, Text: CloseMark + c}
+}
+
+// Closing devuelve el comentario si la nota es de cierre.
+func (n Note) Closing() (string, bool) {
+	rest, ok := strings.CutPrefix(n.Text, CloseMark)
+	if !ok {
+		return "", false
+	}
+	return strings.TrimSpace(rest), true
+}
+
 // Task es una tarea.
 type Task struct {
 	ID *string
@@ -250,6 +272,16 @@ func (t *Task) SetDone(done bool, today Date) {
 	}
 }
 
+// ClosingComment es el comentario de la última nota de cierre ("" si no hay).
+func (t *Task) ClosingComment() string {
+	for i := len(t.Notes) - 1; i >= 0; i-- {
+		if c, ok := t.Notes[i].Closing(); ok {
+			return c
+		}
+	}
+	return ""
+}
+
 // IsOverdue: pendiente con fecha o fecha límite anterior a hoy.
 func (t *Task) IsOverdue(today Date) bool {
 	if t.Done {
@@ -269,11 +301,23 @@ type Completion struct {
 
 // Complete completa una tarea pendiente. Si se repite, la pendiente conserva su
 // id y avanza a la siguiente fecha, y se crea una ocurrencia hecha con doneID
-// (como Obsidian Tasks). Las notas se quedan en la pendiente.
-func (t *Task) Complete(today Date, doneID string) Completion {
+// (como Obsidian Tasks). Las notas anteriores se quedan en la pendiente.
+//
+// Un comentario no vacío se guarda como nota de cierre fechada hoy: en la tarea
+// si no se repite; en la ocurrencia hecha (Done) si se repite, nunca en Next, que
+// sigue pendiente. Un comentario en blanco no crea nota.
+func (t *Task) Complete(today Date, doneID, comment string) Completion {
+	var closing *Note
+	if strings.TrimSpace(comment) != "" {
+		n := NewClosingNote(comment, today.Ptr())
+		closing = &n
+	}
 	if t.Recurrence == nil {
 		c := t.Clone()
 		c.SetDone(true, today)
+		if closing != nil {
+			c.Notes = append(c.Notes, *closing)
+		}
 		return Completion{Simple: c}
 	}
 	next := t.Clone()
@@ -286,6 +330,9 @@ func (t *Task) Complete(today Date, doneID string) Completion {
 	done.ID = &doneID
 	done.Description = ""
 	done.Notes = nil
+	if closing != nil {
+		done.Notes = []Note{*closing}
+	}
 	done.SetDone(true, today)
 	return Completion{Next: next, Done: done}
 }

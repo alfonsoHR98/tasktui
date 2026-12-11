@@ -3,7 +3,7 @@
 // intercepta aquí: la petición va directo a la red. La app guarda su propia copia
 // de la última lista. Para la página se intenta la red primero, así los cambios
 // llegan en cuanto se publican.
-const CACHE = 'tasktui-v1';
+const CACHE = 'tasktui-v2';
 const SHELL = ['/', '/style.css', '/app.js', '/icon.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

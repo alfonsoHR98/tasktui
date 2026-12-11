@@ -255,6 +255,7 @@ input:focus, textarea:focus { border-color: var(--accent); }
 .fields dt { color: var(--muted); }
 .fields dd { margin: 0; overflow-wrap: anywhere; }
 .section-title { margin: 20px 0 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; color: var(--muted); }
+.sheet .add-row { margin: 12px 0 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .stack { display: grid; gap: 8px; }
 .note { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -266,6 +267,9 @@ input:focus, textarea:focus { border-color: var(--accent); }
 .note-btn { width: 32px; height: 32px; font-size: 14px; border-radius: 8px; }
 .note-btn[data-armed] { width: auto; padding: 0 10px; color: var(--overdue); }
 .note-text { white-space: pre-wrap; }
+.closing-note { border-left: 3px solid var(--ok); padding-left: 10px; }
+.closing-note .note-text { color: var(--muted); }
+.closing { margin-top: 3px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .description { white-space: pre-wrap; overflow-wrap: anywhere; }
 .menu-body { display: grid; gap: 16px; padding-bottom: 8px; }
 .switch { display: flex; gap: 10px; align-items: center; }

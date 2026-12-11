@@ -76,6 +76,21 @@ function doneWhen(s) {
   return ['Hoy', 'Ayer'].includes(r) ? r.toLowerCase() : `el ${r}`;
 }
 
+/**
+ * Comentario de cierre de una tarea hecha: la última nota que empieza por «✓ »,
+ * sin contar las de fecha anterior a done_date (igual que core.ClosingComment).
+ */
+function closingComment(t) {
+  if (!t.done) return '';
+  for (let i = (t.notes || []).length - 1; i >= 0; i--) {
+    const n = t.notes[i];
+    if (!n.text.startsWith('✓ ')) continue;
+    if (n.date && t.done_date && n.date < t.done_date) continue;
+    return n.text.slice(2).trim();
+  }
+  return '';
+}
+
 /** -1 vencida, 0 hoy, 1 futura. */
 function when(s) {
   const a = s, b = todayStr();
@@ -146,7 +161,7 @@ async function mutate(fn, okMsg, undo) {
 
 // ---------- vistas ----------
 
-const FIXED = { today: 'Hoy', upcoming: 'Próximos', inbox: 'Inbox', projects: 'Proyectos', search: 'Buscar' };
+const FIXED = { today: 'Hoy', upcoming: 'Próximos', inbox: 'Inbox', projects: 'Proyectos', log: 'Registro', search: 'Buscar' };
 
 function viewTitle(v) {
   if (FIXED[v]) return FIXED[v];
@@ -177,7 +192,7 @@ async function render() {
   document.title = `${viewTitle(state.view)} · tasktui`;
   for (const b of document.querySelectorAll('.tab')) {
     const active = b.dataset.view === state.view
-      || (b.dataset.view === 'projects' && /^[+#]/.test(state.view));
+      || (b.dataset.view === 'projects' && (state.view === 'log' || /^[+#]/.test(state.view)));
     if (active) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   }
@@ -246,7 +261,9 @@ async function loadMeta(force = false) {
 function tasksView(data) {
   const groups = data.groups.filter((g) => g.tasks.length);
   if (!groups.length) {
-    return [el('p', { class: 'empty' }, state.view === 'today' ? 'Nada pendiente para hoy 🎉' : 'Sin tareas aquí.')];
+    const msg = state.view === 'today' ? 'Nada pendiente para hoy 🎉'
+      : state.view === 'log' ? 'Aún no hay tareas hechas.' : 'Sin tareas aquí.';
+    return [el('p', { class: 'empty' }, msg)];
   }
   const out = [];
   for (const g of groups) {
@@ -283,13 +300,15 @@ function taskRow(t) {
     }, '✓'),
     el('button', { class: 'task-main', onclick: () => openDetail(t.id) },
       el('div', { class: 'task-text' }, t.text),
-      meta.length ? el('div', { class: 'meta' }, meta) : null),
+      meta.length ? el('div', { class: 'meta' }, meta) : null,
+      state.view === 'log' && closingComment(t) ? el('div', { class: 'closing' }, closingComment(t)) : null),
   );
   return row;
 }
 
 function projectsView() {
-  const out = [];
+  const out = [el('button', { class: 'project-row', onclick: () => go('log') },
+    el('span', {}, 'Registro'), el('span', { class: 'count' }, 'lo hecho'))];
   for (const p of state.projects) {
     out.push(el('button', { class: 'project-row', onclick: () => go('+' + p.name) },
       el('span', {}, p.name), el('span', { class: 'count' }, p.open || '')));
@@ -306,11 +325,15 @@ function projectsView() {
 
 // ---------- acciones ----------
 
-/** Completa o reabre. Deshacer devuelve la tarea a como estaba. */
-async function toggle(t) {
+/**
+ * Completa o reabre. Deshacer devuelve la tarea a como estaba. Un comentario no
+ * vacío se guarda como nota de cierre (y nunca reabre una tarea hecha).
+ */
+async function toggle(t, comment) {
   const before = structuredClone(t);
+  const text = (comment || '').trim();
   await mutate(
-    () => api(`tasks/${t.id}/done`, { method: 'POST' }),
+    () => api(`tasks/${t.id}/done`, text ? { method: 'POST', body: { comment: text } } : { method: 'POST' }),
     t.done ? 'Reabierta' : (t.recurrence ? 'Completada · se repite' : 'Completada'),
     async (r) => {
       // Recurrente: se borra la ocurrencia completada y se repone la original.
@@ -353,7 +376,7 @@ async function openDetail(id) {
 
 /** Una nota del detalle: texto con acciones ✎ (editar en el sitio) y ✕ (borrar en dos toques). */
 function noteRow(t, num, n, reopen) {
-  const row = el('div', { class: 'note' });
+  const row = el('div', { class: `note${n.text.startsWith('✓ ') ? ' closing-note' : ''}` });
   const show = () => {
     const edit = el('button', { class: 'icon-btn note-btn', type: 'button', title: 'Editar nota', 'aria-label': `Editar nota ${num}`, onclick: showEdit }, '✎');
     const del = el('button', { class: 'icon-btn note-btn', type: 'button', title: 'Borrar nota', 'aria-label': `Borrar nota ${num}` }, '✕');
@@ -395,6 +418,7 @@ function detailView(t) {
   const fields = [];
   const add = (k, v) => fields.push(el('dt', {}, k), el('dd', {}, v));
   add('Estado', t.done ? `Completada${t.done_date ? ' ' + doneWhen(t.done_date) : ''}` : 'Pendiente');
+  if (closingComment(t)) add('Cierre', closingComment(t));
   if (t.due) add('Fecha', `${relative(t.due)} (${t.due})${t.time ? ' a las ' + t.time : ''}`);
   if (t.deadline) add('Límite', `${relative(t.deadline)} (${t.deadline})`);
   if (t.recurrence) add('Repite', t.recurrence);
@@ -407,9 +431,13 @@ function detailView(t) {
   const patch = (body, msg) => mutate(() => api(`tasks/${t.id}`, { method: 'PATCH', body }), msg).then(reopen, () => {});
 
   // Acciones rápidas.
+  const closeInput = el('input', { placeholder: '¿Cómo se cerró? (opcional)', enterkeyhint: 'done', 'aria-label': 'Comentario de cierre' });
+  const closeForm = t.done ? null : el('form', {
+    class: 'add-row',
+    onsubmit: async (e) => { e.preventDefault(); await toggle(t, closeInput.value); reopen(); },
+  }, closeInput, el('button', { class: 'primary', type: 'submit' }, 'Completar'));
   const actions = el('div', { class: 'actions' },
-    el('button', { class: 'primary', onclick: async () => { await toggle(t); reopen(); } },
-      t.done ? 'Reabrir' : 'Completar'),
+    t.done && el('button', { class: 'primary', onclick: async () => { await toggle(t); reopen(); } }, 'Reabrir'),
     el('button', { class: 'secondary', onclick: () => patch({ text: 'hoy' }, 'Para hoy') }, 'Hoy'),
     el('button', { class: 'secondary', onclick: () => patch({ text: 'mañana' }, 'Para mañana') }, 'Mañana'),
     t.due && el('button', { class: 'secondary', onclick: () => patch({ no_date: true }, 'Sin fecha') }, 'Sin fecha'),
@@ -465,6 +493,7 @@ function detailView(t) {
   return [
     el('h2', {}, t.text),
     el('dl', { class: 'fields' }, fields),
+    ...(closeForm ? [closeForm] : []),
     actions,
     el('h3', { class: 'section-title' }, 'Cambiar'),
     quickForm,

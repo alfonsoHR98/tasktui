@@ -75,9 +75,9 @@ func TestEditarNotaDesdeDetalle(t *testing.T) {
 func TestBorrarNotaDesdeDetalleYDeshacer(t *testing.T) {
 	m := modeloConNotas(t, 110, 30, 3)
 	key(m, "o")
-	key(m, "x") // sin selección: pista, no confirma
-	if m.mode != modeDetail {
-		t.Fatal("sin nota elegida x no debe abrir confirmación")
+	key(m, "d") // sin selección: pista, no confirma
+	if m.mode != modeDetail || m.msg != "] elegir nota" {
+		t.Fatal("sin nota elegida d no debe abrir confirmación")
 	}
 	key(m, "]")
 	key(m, "]")

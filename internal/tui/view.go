@@ -291,6 +291,7 @@ func (m *model) drawList(w, h int) []string {
 		return box(title, w, h, m.emptyList(inner, h-2), focused)
 	}
 	showProject := m.view.Kind != core.ViewProject && m.view.Kind != core.ViewInbox && m.view.Kind != core.ViewAll
+	isLog := m.view.Kind == core.ViewLog // en el Registro, fecha y límite no aportan
 	today := m.today
 	var tasks []*core.Task
 	for _, r := range m.rows {
@@ -303,14 +304,14 @@ func (m *model) drawList(w, h int) []string {
 	// Cada columna mide lo que necesita su contenido más largo.
 	whenW, dlW, projW, iconW := 0, 0, 0, 0
 	for _, t := range tasks {
-		if t.Due != nil {
+		if t.Due != nil && !isLog {
 			n := runewidth.StringWidth(core.Rel(*t.Due, today))
 			if t.Time != nil {
 				n += 6
 			}
 			whenW = max(whenW, n)
 		}
-		if !t.Done && t.Deadline != nil {
+		if !t.Done && t.Deadline != nil && !isLog {
 			dlW = max(dlW, runewidth.StringWidth(core.Rel(*t.Deadline, today))+2)
 		}
 		if showProject {
@@ -328,10 +329,22 @@ func (m *model) drawList(w, h int) []string {
 		}
 		iconW = max(iconW, n)
 	}
-	rowW := inner - 1 // la primera columna es la marca de selección
+	// La primera columna es la marca de selección (▌); con tareas marcadas hay otra
+	// para la marca (●), que se distingue por la forma y no solo por el color.
+	markW := 1
+	if len(m.marked) > 0 {
+		markW = 2
+	}
+	rowW := inner - markW
 	cols := 3
 	if showProject {
 		cols = 4
+	}
+	if isLog {
+		cols = 1
+		if showProject {
+			cols = 2
+		}
 	}
 	textW := max(rowW-(whenW+dlW+projW+iconW+cols+1), 10)
 
@@ -364,6 +377,13 @@ func (m *model) drawList(w, h int) []string {
 		}
 		if isSel {
 			selRow = len(rows)
+		}
+		if markW == 2 {
+			if t.ID != nil && m.marked[*t.ID] {
+				mark += st("●", yellowC, true, false, sel)
+			} else {
+				mark += plain(" ", sel)
+			}
 		}
 		rows = append(rows, mark+m.taskRow(t, textW, whenW, dlW, projW, iconW, showProject, sel, rowW))
 	}
@@ -401,6 +421,13 @@ func (m *model) emptyList(w, h int) []string {
 		"",
 		keyHint("a", "añadir tarea"),
 	}
+	if m.view.Kind == core.ViewLog {
+		body = []string{
+			st("✓", accent, true, false, false),
+			"",
+			st("Aún no has completado nada", grayC, true, false, false),
+		}
+	}
 	if m.query != "" {
 		body = []string{
 			st("∅", yellowC, true, false, false),
@@ -428,40 +455,53 @@ func (m *model) taskRow(t *core.Task, textW, whenW, dlW, projW, iconW int, showP
 		check = "◉ "
 	}
 	// Texto + etiquetas; si no caben, las etiquetas se quitan y el texto se corta con «…».
+	isLog := m.view.Kind == core.ViewLog
 	var lb strings.Builder
 	for _, l := range t.Labels {
 		lb.WriteString("  #" + l)
 	}
-	labels := lb.String()
+	labels, labelsC := lb.String(), magentaC
+	if isLog { // en el Registro, el comentario de cierre sustituye a las etiquetas
+		labels, labelsC = "", dimC
+		if c := t.ClosingComment(); c != "" {
+			labels = " — " + c
+		}
+	}
 	room := max(textW-runewidth.StringWidth(indent)-runewidth.StringWidth(check), 0)
 	text := t.Text
 	if runewidth.StringWidth(text)+runewidth.StringWidth(labels) > room {
-		text, labels = truncate(text, room), ""
+		if isLog && labels != "" && room-runewidth.StringWidth(text) >= 6 {
+			labels = truncate(labels, room-runewidth.StringWidth(text))
+		} else {
+			text, labels = truncate(text, room), ""
+		}
 	}
 	textFG := lipgloss.Color("")
 	if t.Done {
 		textFG = dimC
 	}
 	cell := plain(indent, sel) + st(check, checkC, true, false, sel) +
-		st(text, textFG, sel, t.Done, sel) + st(labels, magentaC, false, false, sel)
+		st(text, textFG, sel, t.Done, sel) + st(labels, labelsC, false, false, sel)
 
 	sp := plain(" ", sel)
 	var sb strings.Builder
 	sb.WriteString(fitBG(cell, textW, sel) + sp)
-	when := ""
-	if t.Due != nil {
-		s := core.Rel(*t.Due, today)
-		if t.Time != nil {
-			s += " " + t.Time.String()
+	if !isLog {
+		when := ""
+		if t.Due != nil {
+			s := core.Rel(*t.Due, today)
+			if t.Time != nil {
+				s += " " + t.Time.String()
+			}
+			when = st(s, relColor(*t.Due, today, t.Done), false, false, sel)
 		}
-		when = st(s, relColor(*t.Due, today, t.Done), false, false, sel)
+		sb.WriteString(fitBG(when, whenW, sel) + sp)
+		dl := ""
+		if t.Deadline != nil && !t.Done {
+			dl = deadlineText("⚑ "+core.Rel(*t.Deadline, today), *t.Deadline, today, sel)
+		}
+		sb.WriteString(fitBG(dl, dlW, sel) + sp)
 	}
-	sb.WriteString(fitBG(when, whenW, sel) + sp)
-	dl := ""
-	if t.Deadline != nil && !t.Done {
-		dl = deadlineText("⚑ "+core.Rel(*t.Deadline, today), *t.Deadline, today, sel)
-	}
-	sb.WriteString(fitBG(dl, dlW, sel) + sp)
 	if showProject {
 		sb.WriteString(fitBG(st(truncate(t.Project, 18), dimC, false, false, sel), projW, sel) + sp)
 	}
@@ -568,6 +608,19 @@ func (m *model) detailView(t *core.Task, w, sel int) ([]string, [][2]int) {
 	if t.Done && t.DoneDate != nil {
 		lines = append(lines, label("✓", greenC, "Hecha")+core.Long(*t.DoneDate, today))
 	}
+	if t.Done {
+		if c := t.ClosingComment(); c != "" {
+			// El comentario de cierre, con ajuste de línea bajo la etiqueta.
+			parts := strings.Split(ansi.Wrap(c, max(w-13, 8), ""), "\n")
+			for i, part := range parts {
+				lead := strings.Repeat(" ", 13)
+				if i == 0 {
+					lead = label("✎", greenC, "Cierre")
+				}
+				lines = append(lines, lead+st(part, greenC, false, false, false))
+			}
+		}
+	}
 	if strings.TrimSpace(t.Description) != "" {
 		lines = append(lines, "", section("Descripción"))
 		lines = append(lines, strings.Split(t.Description, "\n")...)
@@ -633,7 +686,9 @@ func (m *model) detailView(t *core.Task, w, sel int) ([]string, [][2]int) {
 func (m *model) statusLine() string {
 	if m.mode == modeConfirm {
 		q := ""
-		if m.confNote > 0 {
+		if len(m.inIDs) > 0 {
+			q = fmt.Sprintf("¿Eliminar %s?", plural(len(m.inIDs), "tarea", "tareas"))
+		} else if m.confNote > 0 {
 			q = fmt.Sprintf("¿Borrar nota %d?", m.confNote)
 		} else if m.inProj != "" {
 			q = fmt.Sprintf("¿Eliminar el proyecto «%s» y sus %d tareas?", m.inProj, m.countOpenAll(m.inProj))
@@ -657,6 +712,12 @@ func (m *model) statusLine() string {
 	case modeDetail:
 		name, bg = "DETALLE", blueC
 	}
+	if m.mode == modeNormal && len(m.marked) > 0 {
+		name, bg = fmt.Sprintf("%d MARCADAS", len(m.marked)), yellowC
+		if len(m.marked) == 1 {
+			name = "1 MARCADA"
+		}
+	}
 	left := pill(name, bg) + " "
 	where := "▤ local"
 	whereC := dimC
@@ -679,10 +740,14 @@ func (m *model) statusLine() string {
 	} else if m.msg != "" {
 		mid = st(m.msg, yellowC, false, false, false)
 	} else {
-		hints := [][2]string{{"a", "añadir"}, {"x", "completar"}, {"e", "editar"}, {"s", "fecha"}, {"i", "descripción"},
-			{"n", "nota"}, {"o", "detalle"}, {"d", "borrar"}, {"r", "sincronizar"}, {"/", "buscar"}, {"?", "ayuda"}}
+		hints := [][2]string{{"a", "añadir"}, {"x", "cerrar"}, {"e", "editar"}, {"s", "fecha"}, {"+/-", "posponer"}, {"v", "marcar"},
+			{"m", "mover"}, {"n", "nota"}, {"o", "detalle"}, {"d", "borrar"}, {"u", "deshacer"}, {"/", "buscar"}, {"?", "ayuda"}}
+		if len(m.marked) > 0 {
+			hints = [][2]string{{"x", "cerrar"}, {"espacio", "alternar"}, {"t/T", "hoy/mañana"}, {"+/-", "posponer"}, {"s", "fecha"},
+				{"m", "mover"}, {"1-4", "prioridad"}, {"d", "eliminar"}, {"v/V", "marcar"}, {"u", "deshacer"}, {"esc", "limpiar"}}
+		}
 		if m.mode == modeDetail {
-			hints = [][2]string{{"j/k", "desplazar"}, {"]/[", "elegir nota"}, {"n", "nueva nota"}, {"i", "descripción"},
+			hints = [][2]string{{"x", "cerrar/reabrir"}, {"j/k", "desplazar"}, {"]/[", "elegir nota"}, {"n", "nueva nota"}, {"i", "descripción"},
 				{"g/G", "inicio/final"}, {"r", "sincronizar"}, {"esc", "cerrar"}}
 			if m.noteSelFor(m.selected()) > 0 {
 				hints = [][2]string{{"]/[", "otra nota"}, {"e", "editar nota"}, {"x", "borrar nota"}, {"n", "nueva nota"},
@@ -738,6 +803,19 @@ func (m *model) drawInput(frame []string) []string {
 		title = fmt.Sprintf(" Editar nota %d ", m.inNoteN)
 	case inSearch:
 		title = " Buscar "
+	case inClose:
+		title = " ¿Cómo se cerró? "
+		if n := len(m.inIDs); n > 1 {
+			title = fmt.Sprintf(" ¿Cómo se cerraron las %d tareas? ", n)
+		}
+	case inMove:
+		title = " Mover a proyecto "
+		if n := len(m.inIDs); n > 1 {
+			title = fmt.Sprintf(" Mover %d tareas a proyecto ", n)
+		}
+	}
+	if m.inKind == inSchedule && len(m.inIDs) > 0 {
+		title = fmt.Sprintf(" Fecha para %s (vacío = cancelar) ", plural(len(m.inIDs), "tarea", "tareas"))
 	}
 	inner := w - 2
 	lines := []string{" " + st("❯ ", accent, true, false, false) + m.inputLine(inner-4), "", "", ""}
@@ -771,8 +849,34 @@ func (m *model) drawInput(frame []string) []string {
 		hint = dim(" Enter guardar · Esc cancelar")
 	case inNote, inEditNote:
 		hint = dim(" Enter guardar · Esc cancelar")
+	case inClose:
+		name := "—"
+		if n := len(m.inIDs); n > 1 {
+			name = plural(n, "tarea", "tareas")
+		} else if t := taskByID(m.store, firstID(m.inID, m.inIDs)); t != nil {
+			name = t.Text
+		}
+		preview = " " + dim(truncate(name, max(inner-3, 4)))
+		hint = dim(" Enter cerrar (vacío = sin comentario) · Esc cancelar")
+	case inMove:
+		name, exists := m.moveName(m.input.text())
+		switch {
+		case name == "":
+			preview = dim(" → vacío = cancelar")
+		case exists:
+			preview = st(" → ▸ "+name, blueC, false, false, false)
+		default:
+			preview = st(" → ▸ "+name+" (proyecto nuevo)", yellowC, false, false, false)
+		}
+		hint = dim(" Enter mover · Esc cancelar")
 	case inSearch:
 		hint = dim(" Enter fijar · Esc limpiar")
+	}
+	if m.inKind == inSchedule && len(m.inIDs) > 0 {
+		preview = dim(" → solo se cambia lo que escribas")
+		if len(m.input.buf) == 0 {
+			preview = dim(" → vacío = cancelar")
+		}
 	}
 	lines[2], lines[3] = preview, hint
 	if len(opts) > 0 {
@@ -847,48 +951,175 @@ func (m *model) preview(q core.Quick, adding bool) string {
 
 // ---------- ayuda ----------
 
-func (m *model) drawHelp(frame []string) []string {
-	keys := [][2]string{
-		{"Navegación", ""},
-		{"j / k  ↓ / ↑", "moverse"},
-		{"h / l  Tab", "barra lateral ↔ lista"},
-		{"gi gt gu ga", "ir a Inbox · Hoy · Próximos · Todas"},
-		{"gg / G", "inicio / final"},
-		{"J / K", "desplazar el panel Detalle (1 línea)"},
-		{"ctrl+d / ctrl+u", "Detalle: media página (o PgDn / PgUp)"},
-		{"o", "abrir el detalle a pantalla completa (j/k, g/G, esc)"},
-		{"] / [  Tab", "en el detalle: elegir la nota siguiente / anterior"},
-		{"e  x / d", "en el detalle: editar / borrar la nota elegida"},
-		{"/  Esc", "buscar · limpiar búsqueda"},
-		{"H", "mostrar/ocultar completadas"},
-		{"", ""},
-		{"Tareas", ""},
-		{"a", "añadir (captura rápida)"},
-		{"Tab", "al escribir: completar +proyecto o #etiqueta"},
-		{"e", "editar"},
-		{"x  espacio", "completar / reabrir"},
-		{"s", "fecha, hora y límite (mañana 18:00 limit 20/11)"},
-		{"i", "editar la descripción en $EDITOR"},
-		{"n", "añadir una nota con fecha"},
-		{"t", "poner para hoy"},
-		{"1 2 3 4", "prioridad"},
-		{"d", "eliminar (en el panel de proyectos: el proyecto)"},
-		{"u", "deshacer"},
-		{"r", "sincronizar con el servidor (en local: recargar de disco); también solo: en vivo (● en vivo) o cada 10 s"},
-		{"q", "salir"},
-	}
-	var lines []string
-	for _, k := range keys {
-		if k[0] == "" {
-			lines = append(lines, "")
-		} else if k[1] == "" {
-			lines = append(lines, st(" "+k[0], accent, true, false, false)+" "+rule(68-runewidth.StringWidth(k[0])))
-		} else {
-			lines = append(lines, st(fmt.Sprintf("   %-16s", k[0]), yellowC, true, false, false)+st(k[1], grayC, false, false, false))
+// helpKeys son los atajos de la ayuda; una entrada sin descripción abre una sección.
+var helpKeys = [][2]string{
+	{"Navegación", ""},
+	{"j / k  ↓ / ↑", "moverse"},
+	{"h / l  Tab", "barra lateral ↔ lista"},
+	{"gi gt gu ga gr", "Inbox · Hoy · Próximos · Todas · Registro"},
+	{"gg / G", "inicio / final"},
+	{"J / K", "desplazar el panel Detalle"},
+	{"ctrl+d / ctrl+u", "Detalle: media página"},
+	{"o", "detalle a pantalla completa"},
+	{"] / [  Tab", "en el detalle: nota siguiente / anterior"},
+	{"e  x / d", "en el detalle: editar / borrar la nota"},
+	{"/  Esc", "buscar (título, notas, id) · limpiar"},
+	{"H", "mostrar/ocultar completadas"},
+	{"Tareas", ""},
+	{"a", "añadir (captura rápida)"},
+	{"Tab", "al escribir: completa +proyecto o #etiqueta"},
+	{"e", "editar"},
+	{"x", "cerrar con comentario (o reabrir)"},
+	{"espacio", "completar / reabrir al instante"},
+	{"s", "fecha, hora y límite (mañana 18:00 limit 20/11)"},
+	{"t  T", "para hoy · para mañana"},
+	{"+  -", "posponer / adelantar un día"},
+	{"i", "descripción en $EDITOR"},
+	{"n", "añadir una nota con fecha"},
+	{"m", "mover a otro proyecto (Tab completa)"},
+	{"1 2 3 4", "prioridad"},
+	{"d", "eliminar (en el panel lateral: el proyecto)"},
+	{"u", "deshacer (un lote entero de una vez)"},
+	{"Selección múltiple", ""},
+	{"v  V", "marcar y bajar · marcar todas / desmarcar"},
+	{"x  espacio", "con marcas: cierran solo pendientes (todas hechas: reabren)"},
+	{"t T + - 1-4", "fecha / prioridad de todas las marcadas"},
+	{"s d m", "idem (s vacío cancela; d confirma)"},
+	{"e i n", "siguen sobre la tarea seleccionada"},
+	{"Esc", "limpiar las marcas"},
+	{"Otros", ""},
+	{"r", "sincronizar (en local: recargar); también solo: en vivo o cada 10 s"},
+	{"q", "salir"},
+}
+
+// helpSections escribe la ayuda en líneas de colW columnas, una lista por sección.
+func helpSections(colW int) [][]string {
+	const keyW = 16
+	var out [][]string
+	for _, k := range helpKeys {
+		if k[1] == "" {
+			out = append(out, []string{st(" "+k[0], accent, true, false, false) + " " + rule(max(colW-2-runewidth.StringWidth(k[0]), 0))})
+			continue
+		}
+		sec := &out[len(out)-1]
+		for i, part := range wrap(k[1], max(colW-3-keyW, 8)) {
+			lead := strings.Repeat(" ", 3+keyW)
+			if i == 0 {
+				lead = st(fmt.Sprintf("   %-*s", keyW, k[0]), yellowC, true, false, false)
+			}
+			*sec = append(*sec, lead+st(part, grayC, false, false, false))
 		}
 	}
-	w, h := min(74, m.w), min(len(lines)+2, m.h)
-	return overlay(frame, box(" Atajos · cualquier tecla para cerrar ", w, h, lines, true), (m.w-w)/2, (m.h-h)/2)
+	return out
+}
+
+// joinSections une secciones separándolas con una línea en blanco.
+func joinSections(secs [][]string) []string {
+	var out []string
+	for i, sec := range secs {
+		if i > 0 {
+			out = append(out, "")
+		}
+		out = append(out, sec...)
+	}
+	return out
+}
+
+// helpContent decide la disposición de la ayuda: una columna si cabe; si no, dos
+// columnas (repartiendo las secciones para igualar la altura) si el ancho lo
+// permite; y si tampoco cabe, se desplaza con j/k.
+func (m *model) helpContent() (lines []string, innerW int) {
+	colW := min(72, m.w-2)
+	one := joinSections(helpSections(colW))
+	if len(one)+2 <= m.h {
+		return one, colW
+	}
+	total := min(m.w-2, 150)
+	c2 := (total - 3) / 2
+	if c2 < 42 {
+		return one, colW
+	}
+	secs := helpSections(c2)
+	height := func(idx []int) int {
+		n := 0
+		for _, i := range idx {
+			n += len(secs[i]) + 1
+		}
+		return max(n-1, 0)
+	}
+	var best [2][]int
+	bestH := 1 << 30
+	for mask := 1; mask < 1<<len(secs)-1; mask++ {
+		var l, r []int
+		for i := range secs {
+			if mask>>i&1 == 1 {
+				l = append(l, i)
+			} else {
+				r = append(r, i)
+			}
+		}
+		if h := max(height(l), height(r)); h < bestH {
+			best, bestH = [2][]int{l, r}, h
+		}
+	}
+	col := func(idx []int) []string {
+		var ss [][]string
+		for _, i := range idx {
+			ss = append(ss, secs[i])
+		}
+		return joinSections(ss)
+	}
+	left, right := col(best[0]), col(best[1])
+	sep := st("│", borderC, false, false, false)
+	out := make([]string, max(len(left), len(right)))
+	for i := range out {
+		l, r := "", ""
+		if i < len(left) {
+			l = left[i]
+		}
+		if i < len(right) {
+			r = right[i]
+		}
+		out[i] = fit(l, c2) + " " + sep + " " + r
+	}
+	return out, 2*c2 + 3
+}
+
+// scrollHelp desplaza la ayuda con j/k cuando no cabe entera; devuelve true si la
+// tecla se usó para eso (cualquier otra cierra la ayuda).
+func (m *model) scrollHelp(key string) bool {
+	lines, _ := m.helpContent()
+	vis := max(m.h-2, 1)
+	if len(lines) <= vis {
+		return false
+	}
+	switch key {
+	case "j", "down":
+		m.helpOff++
+	case "k", "up":
+		m.helpOff--
+	case "pgdown", "ctrl+d", " ":
+		m.helpOff += max(vis-1, 1)
+	case "pgup", "ctrl+u":
+		m.helpOff -= max(vis-1, 1)
+	default:
+		return false
+	}
+	m.helpOff = clampScroll(m.helpOff, len(lines), vis)
+	return true
+}
+
+func (m *model) drawHelp(frame []string) []string {
+	lines, inner := m.helpContent()
+	vis := max(m.h-2, 1)
+	title := " Atajos · cualquier tecla para cerrar "
+	if len(lines) > vis {
+		off := clampScroll(m.helpOff, len(lines), vis)
+		lines = lines[off:min(off+vis, len(lines))]
+		title = " Atajos · j/k desplazar · otra tecla cierra "
+	}
+	w, h := min(inner+2, m.w), min(len(lines)+2, m.h)
+	return overlay(frame, box(title, w, h, lines, true), (m.w-w)/2, (m.h-h)/2)
 }
 
 var _ store.Store

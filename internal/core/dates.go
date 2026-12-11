@@ -77,3 +77,38 @@ func Long(d, today Date) string {
 }
 
 func lower(s string) string { return strings.ToLower(s) }
+
+// PostponeForward es la nueva fecha al posponer un día: max(fecha, hoy) + 1; sin
+// fecha, mañana. Una tarea vencida pasa a mañana, no a un día más tarde de lo vencido.
+func PostponeForward(due *Date, today Date) Date {
+	base := today
+	if due != nil && due.After(today) {
+		base = *due
+	}
+	d, ok := base.AddDays(1)
+	if !ok {
+		return base
+	}
+	return d
+}
+
+// PostponeBack adelanta un día pero nunca antes de hoy; sin fecha, hoy.
+func PostponeBack(due *Date, today Date) Date {
+	if due == nil {
+		return today
+	}
+	d, ok := due.AddDays(-1)
+	if !ok || d.Before(today) {
+		return today
+	}
+	return d
+}
+
+// Tomorrow es mañana (hoy si se sale del calendario).
+func Tomorrow(today Date) Date {
+	d, ok := today.AddDays(1)
+	if !ok {
+		return today
+	}
+	return d
+}

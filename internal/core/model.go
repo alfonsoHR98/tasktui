@@ -273,11 +273,20 @@ func (t *Task) SetDone(done bool, today Date) {
 }
 
 // ClosingComment es el comentario de la última nota de cierre ("" si no hay).
+// Una nota de cierre con fecha anterior a DoneDate es de un cierre anterior (la
+// tarea se reabrió y se volvió a cerrar sin comentario) y se ignora; si la nota o
+// DoneDate no tienen fecha, vale.
 func (t *Task) ClosingComment() string {
 	for i := len(t.Notes) - 1; i >= 0; i-- {
-		if c, ok := t.Notes[i].Closing(); ok {
-			return c
+		n := t.Notes[i]
+		c, ok := n.Closing()
+		if !ok {
+			continue
 		}
+		if t.DoneDate != nil && n.Date != nil && n.Date.Before(*t.DoneDate) {
+			continue
+		}
+		return c
 	}
 	return ""
 }

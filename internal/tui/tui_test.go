@@ -98,7 +98,11 @@ func TestAnadirCompletarYBorrar(t *testing.T) {
 	if !strings.Contains(screen(m), "Nueva tarea de prueba") {
 		t.Fatalf("no apareció la tarea:\n%s", screen(m))
 	}
-	key(m, "x")
+	key(m, "x") // abre «¿Cómo se cerró?»; Enter vacío cierra sin comentario
+	if m.mode != modeInput || m.inKind != inClose {
+		t.Fatalf("x debía abrir la ventana de cierre: %v", m.mode)
+	}
+	key(m, "enter")
 	if !strings.Contains(m.msg, "Completada") {
 		t.Errorf("msg = %q", m.msg)
 	}

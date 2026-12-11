@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"reflect"
 	"strings"
 	"time"
 
@@ -51,6 +52,8 @@ const (
 	inNote
 	inSearch
 	inEditNote // editar la nota m.inNoteN de la tarea inID
+	inClose    // comentario de cierre de la tarea inID (o de m.inIDs)
+	inMove     // proyecto al que mover la tarea inID (o m.inIDs)
 )
 
 type mode int
@@ -89,8 +92,11 @@ type model struct {
 	focus    focus
 	mode     mode
 	inKind   inputKind
-	inID     string // id de la tarea de Edit/Schedule/Note/Confirm
-	inProj   string // proyecto a eliminar en Confirm (vacío si es una tarea)
+	inID     string          // id de la tarea de Edit/Schedule/Note/Confirm
+	inProj   string          // proyecto a eliminar en Confirm (vacío si es una tarea)
+	inIDs    []string        // tareas de una captura o confirmación de lote (vacío si es una sola)
+	marked   map[string]bool // tareas marcadas con «v», por id
+	helpOff  int             // desplazamiento de la ayuda cuando no cabe
 	input    input
 	query    string
 	showDone bool
@@ -369,6 +375,7 @@ func (m *model) refresh() {
 		{"◉ Hoy", sideView, core.View{Kind: core.ViewToday}, m.countOpen(func(t *core.Task) bool { return t.Due != nil && !t.Due.After(today) })},
 		{"◷ Próximos", sideView, core.View{Kind: core.ViewUpcoming}, m.countOpen(func(t *core.Task) bool { return t.Due != nil && t.Due.After(today) })},
 		{"≡ Todas", sideView, core.View{Kind: core.ViewAll}, m.countOpen(func(*core.Task) bool { return true })},
+		{"✓ Registro", sideView, core.View{Kind: core.ViewLog}, 0},
 		{"PROYECTOS", sideHeader, core.View{}, 0},
 	}
 	for _, p := range m.store.Projects() {
@@ -417,10 +424,12 @@ func (m *model) refresh() {
 	}
 	m.sel = min(m.sel, max(len(m.taskRows)-1, 0))
 	m.syncSel()
+	m.pruneMarks()
 }
 
 func (m *model) setView(v core.View) {
 	m.view = v
+	m.marked = nil
 	m.sel, m.selID, m.scroll, m.dScroll, m.fScroll = 0, "", 0, 0, 0
 	m.refresh()
 }
@@ -467,11 +476,9 @@ func (m *model) mutate(f func(s store.Store) (string, string, error)) {
 	if err != nil {
 		m.msg = "Error: " + err.Error()
 	} else {
-		if after, aerr := m.store.Snapshot(); snapErr == nil && aerr == nil {
-			m.undo = append(m.undo, undoEntry{snap, after})
-			if len(m.undo) > 50 {
-				m.undo = m.undo[1:]
-			}
+		// Sin cambios reales (p. ej. «Ya estaba completada») no hay nada que deshacer.
+		if after, aerr := m.store.Snapshot(); snapErr == nil && aerr == nil && !reflect.DeepEqual(snap, after) {
+			m.pushUndo(undoEntry{snap, after})
 		}
 		m.msg = msg
 		if sel != "" {
@@ -498,6 +505,9 @@ func (m *model) defaultProject() string {
 
 // completions devuelve dónde empieza la palabra en el cursor y las opciones.
 func (m *model) completions() (int, []string) {
+	if m.mode == modeInput && m.inKind == inMove {
+		return m.moveCompletions()
+	}
 	if m.mode != modeInput || (m.inKind != inAdd && m.inKind != inEdit) {
 		return 0, nil
 	}
@@ -572,6 +582,9 @@ func (m *model) acceptCompletion() {
 		return
 	}
 	chosen := []rune(opts[min(m.sugg, len(opts)-1)] + " ")
+	if m.inKind == inMove { // el nombre entero, sin espacio final
+		chosen = chosen[:len(chosen)-1]
+	}
 	rest := append([]rune(nil), m.input.buf[m.input.cur:]...)
 	m.input.buf = append(append(append([]rune(nil), m.input.buf[:start]...), chosen...), rest...)
 	m.input.cur = start + len(chosen)
@@ -622,14 +635,27 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 	}
 	switch m.mode {
 	case modeHelp:
-		m.mode = modeNormal
+		if m.scrollHelp(k.String()) {
+			return nil
+		}
+		m.mode, m.helpOff = modeNormal, 0
 	case modeConfirm:
-		id, proj, note, det := m.inID, m.inProj, m.confNote, m.confDet
-		m.mode, m.inProj, m.confNote, m.confDet = modeNormal, "", 0, false
+		id, proj, note, det, ids := m.inID, m.inProj, m.confNote, m.confDet, m.inIDs
+		m.mode, m.inProj, m.confNote, m.confDet, m.inIDs = modeNormal, "", 0, false, nil
 		if det {
 			m.mode = modeDetail
 		}
 		if k.String() == "y" || k.String() == "Y" {
+			if len(ids) > 0 {
+				m.mutateMany(ids, func(n int) string { return plural(n, "tarea eliminada", "tareas eliminadas") + " · u deshace" },
+					func(s store.Store, id string) (bool, error) {
+						if taskByID(s, id) == nil {
+							return false, nil
+						}
+						return true, s.Delete(id)
+					})
+				return nil
+			}
 			if note > 0 {
 				m.mutate(func(s store.Store) (string, string, error) {
 					return fmt.Sprintf("Nota %d borrada · u deshace", note), "", s.DeleteNote(id, note)
@@ -674,6 +700,10 @@ func (m *model) onInputKey(k tea.KeyMsg) tea.Cmd {
 			m.query = ""
 			m.refresh()
 		}
+		if m.inKind == inClose || m.inKind == inMove {
+			m.msg = "Cancelado"
+		}
+		m.inIDs = nil
 		m.closeInput()
 	case tea.KeyEnter:
 		m.closeInput()
@@ -721,6 +751,8 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 			m.setView(core.View{Kind: core.ViewUpcoming})
 		case "a":
 			m.setView(core.View{Kind: core.ViewAll})
+		case "r":
+			m.setView(core.View{Kind: core.ViewLog})
 		}
 		return nil
 	}
@@ -729,7 +761,7 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 	case "q":
 		m.quitting = true
 	case "?":
-		m.mode = modeHelp
+		m.mode, m.helpOff = modeHelp, 0
 	case "g":
 		m.pendingG = true
 	case "G":
@@ -770,6 +802,10 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 	case "/":
 		m.openInput(inSearch, "", m.query)
 	case "esc":
+		if len(m.marked) > 0 {
+			m.marked = nil
+			return nil
+		}
 		m.query = ""
 		m.refresh()
 	case "H":
@@ -881,6 +917,17 @@ func (m *model) onDetailKey(k tea.KeyMsg) tea.Cmd {
 			}
 		}
 	case "e", "x", "d":
+		if sel == 0 && key == "x" && t.ID != nil {
+			// Sin nota elegida, x actúa sobre la tarea: cerrar (con comentario) o reabrir.
+			if t.Done {
+				m.reopenTask(*t.ID)
+				m.leaveDetailIfGone(*t.ID)
+			} else {
+				m.fromDet = true
+				m.openInput(inClose, *t.ID, "")
+			}
+			return nil
+		}
 		if sel == 0 {
 			m.msg = "] elegir nota"
 			return nil
@@ -935,6 +982,18 @@ func (m *model) onDetailKey(k tea.KeyMsg) tea.Cmd {
 
 // onTaskKey: teclas que actúan sobre la tarea seleccionada.
 func (m *model) onTaskKey(key string) tea.Cmd {
+	switch key {
+	case "v":
+		m.toggleMark()
+		return nil
+	case "V":
+		m.markAll()
+		return nil
+	}
+	// Con tareas marcadas, los atajos de lote actúan sobre todas ellas.
+	if m.onBatchKey(key) {
+		return nil
+	}
 	t := m.selected()
 	if t == nil {
 		return nil
@@ -945,7 +1004,13 @@ func (m *model) onTaskKey(key string) tea.Cmd {
 	}
 	id, today := *t.ID, m.today
 	switch key {
-	case "x", "space":
+	case "x":
+		if t.Done {
+			m.reopenTask(id)
+		} else {
+			m.openInput(inClose, id, "")
+		}
+	case "space":
 		task := t.Clone()
 		m.mutate(func(s store.Store) (string, string, error) {
 			done, err := s.Toggle(id, "")
@@ -977,6 +1042,10 @@ func (m *model) onTaskKey(key string) tea.Cmd {
 		m.mutate(func(s store.Store) (string, string, error) {
 			return "Para hoy", "", s.Update(id, func(t *core.Task) { t.Due = today.Ptr() })
 		})
+	case "T", "+", "-":
+		m.postpone(key, []string{id})
+	case "m":
+		m.openInput(inMove, id, "")
 	case "1", "2", "3", "4":
 		p := int(key[0] - '0')
 		m.mutate(func(s store.Store) (string, string, error) {
@@ -996,8 +1065,22 @@ func (m *model) submit() {
 	text := m.input.text()
 	today := m.today
 	q := core.ParseQuickIn(text, today, m.store.Projects())
-	id := m.inID
+	id, ids := m.inID, m.inIDs
+	m.inIDs = nil
+	if len(ids) > 0 && m.submitBatch(ids, text) {
+		return
+	}
 	switch m.inKind {
+	case inClose:
+		m.closeTask(id, text)
+		m.leaveDetailIfGone(id)
+	case inMove:
+		name, _ := m.moveName(text)
+		if name == "" {
+			m.msg = "Cancelado"
+			return
+		}
+		m.moveTasks(ids0(id, ids), name)
 	case inAdd:
 		if q.Text == "" {
 			m.msg = "La tarea necesita texto"
@@ -1136,4 +1219,12 @@ func (m *model) noteSelFor(t *core.Task) int {
 		return 0
 	}
 	return min(max(m.noteSel, 0), len(t.Notes))
+}
+
+// ids0 es la lista de una sola tarea (o la de lote si la hay).
+func ids0(id string, ids []string) []string {
+	if len(ids) > 0 {
+		return ids
+	}
+	return []string{id}
 }

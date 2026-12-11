@@ -304,3 +304,61 @@ func jsonMarshal(v any) (string, error) {
 	b, err := json.Marshal(v)
 	return string(b), err
 }
+
+func TestComentarioDeCierreViejoSeIgnora(t *testing.T) {
+	tk := NewTask("X")
+	tk.Notes = []Note{NewClosingNote("cierre viejo", d("2026-12-01").Ptr())}
+	tk.SetDone(true, d("2026-12-05")) // reabierta y vuelta a cerrar otro día, sin comentario
+	if c := tk.ClosingComment(); c != "" {
+		t.Errorf("el cierre anterior no debe valer: %q", c)
+	}
+	tk.Notes = append(tk.Notes, NewClosingNote("cierre nuevo", d("2026-12-05").Ptr()))
+	if c := tk.ClosingComment(); c != "cierre nuevo" {
+		t.Errorf("c = %q", c)
+	}
+	// Sin fecha en la nota o en DoneDate, vale como antes.
+	tk.Notes = []Note{NewClosingNote("sin fecha", nil)}
+	if tk.ClosingComment() != "sin fecha" {
+		t.Error("nota sin fecha debe valer")
+	}
+	tk.Notes = []Note{NewClosingNote("viejo", d("2026-12-01").Ptr())}
+	tk.DoneDate = nil
+	if tk.ClosingComment() != "viejo" {
+		t.Error("sin DoneDate debe valer")
+	}
+	// El mismo día vale.
+	tk.SetDone(true, d("2026-12-01"))
+	if tk.ClosingComment() != "viejo" {
+		t.Error("el mismo día debe valer")
+	}
+}
+
+func TestPosponerFechas(t *testing.T) {
+	hoy := d("2026-12-11")
+	casos := []struct {
+		due       string
+		fwd, back string
+	}{
+		{"", "2026-12-12", "2026-12-11"},
+		{"2026-12-11", "2026-12-12", "2026-12-11"},
+		{"2026-12-15", "2026-12-16", "2026-12-14"},
+		{"2026-12-12", "2026-12-13", "2026-12-11"},
+		{"2026-12-01", "2026-12-12", "2026-12-11"}, // vencida
+		{"2026-12-10", "2026-12-12", "2026-12-11"},
+	}
+	for _, c := range casos {
+		var due *Date
+		if c.due != "" {
+			due = d(c.due).Ptr()
+		}
+		if got := PostponeForward(due, hoy).String(); got != c.fwd {
+			t.Errorf("adelante %q: %s, quería %s", c.due, got, c.fwd)
+		}
+		if got := PostponeBack(due, hoy).String(); got != c.back {
+			t.Errorf("atrás %q: %s, quería %s", c.due, got, c.back)
+		}
+	}
+	if Tomorrow(hoy).String() != "2026-12-12" {
+		t.Error("mañana")
+	}
+}

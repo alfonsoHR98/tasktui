@@ -4,12 +4,16 @@ El mismo servidor sirve una página en la raíz del dominio (por ejemplo
 `https://tareas.tu-dominio.com`). La primera vez pide el token del servidor y lo
 guarda solo en ese navegador; «Cerrar sesión» en el menú `⋯` lo borra.
 
-- Vistas Hoy, Próximos, Inbox y Proyectos (con etiquetas), y búsqueda.
+- Vistas Hoy, Próximos, Inbox y Proyectos (con etiquetas), y búsqueda. La búsqueda mira también descripción y notas.
+- **Registro:** primera fila de la pantalla Proyectos. Lista lo hecho, de lo más reciente a lo más antiguo, con el comentario de cierre atenuado bajo cada tarea.
 - Captura rápida con la misma sintaxis que la TUI. Al escribir `+` o `#`
   sugiere proyectos y etiquetas (toca la sugerencia o pulsa Tab). Dentro de un
   proyecto, las tareas nuevas van a ese proyecto.
 - Toca el círculo para completar (con «Deshacer», también en las recurrentes).
-  Toca la tarea para ver el detalle: cambiar fecha con botones o con captura
+  Toca la tarea para ver el detalle. En una pendiente, el campo «¿Cómo se cerró?
+  (opcional)» y el botón Completar la cierran con ese comentario (también con
+  Enter); en una hecha, el detalle lo muestra como «Cierre» y la nota se ve con
+  una barra verde en la lista de notas. Además: cambiar fecha con botones o con captura
   rápida, editar la descripción, añadir notas con fecha y eliminar. Cada nota
   va numerada y tiene `✎` (editar en el sitio) y `✕` (borrar; toca otra vez para
   confirmar).

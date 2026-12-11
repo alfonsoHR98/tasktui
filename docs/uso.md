@@ -11,6 +11,7 @@
 | Fecha límite | cuándo **debe** estar hecha; aparece en «Hoy» cuando llega y en rojo si pasó |
 | Descripción | texto libre de varias líneas (contexto, enlaces) |
 | Notas | comentarios de seguimiento, cada uno con su fecha |
+| Cierre | comentario opcional al completarla: una nota que empieza por `✓ ` |
 | Prioridad, etiquetas, proyecto, sección, repetición | como en Todoist |
 
 ## Captura rápida
@@ -65,16 +66,21 @@ temporal, sin tocar las tuyas.
 |---|---|
 | `j` `k` / flechas | moverse |
 | `h` `l` / `Tab` | barra lateral ↔ lista |
-| `gi` `gt` `gu` `ga` | Inbox · Hoy · Próximos · Todas |
+| `gi` `gt` `gu` `ga` `gr` | Inbox · Hoy · Próximos · Todas · Registro |
 | `gg` `G` | inicio / final |
 | `a` | añadir (en Hoy pone fecha de hoy; en un proyecto o etiqueta, la usa) |
 | `Tab` · `↑` `↓` | al escribir `+pro` o `#eti`: completar el proyecto o la etiqueta (busca en cualquier parte del nombre) |
 | `e` | editar con la misma sintaxis |
-| `x` / espacio | completar / reabrir |
-| `s` | fecha, hora y límite (`mañana 18:00 limit 20/11`) · `t` para hoy |
+| `x` | cerrar con comentario (`Enter` vacío = sin comentario, `Esc` cancela); sobre una hecha, la reabre |
+| espacio | completar / reabrir al instante |
+| `s` | fecha, hora y límite (`mañana 18:00 limit 20/11`) |
+| `t` · `T` | fecha de hoy · de mañana |
+| `+` · `-` | un día más / menos (`+` cuenta desde hoy si está vencida o sin fecha; `-` nunca baja de hoy) |
+| `m` | mover a otro proyecto |
+| `v` · `V` · `Esc` | marcar y bajar · marcar todas las visibles · quitar marcas |
 | `i` | editar la descripción en `$EDITOR` |
 | `n` | añadir una nota (con la fecha de hoy) |
-| `o` | abrir el detalle a pantalla completa (`j` `k`, `g` `G`, `Esc` para cerrar) |
+| `o` | abrir el detalle a pantalla completa (`j` `k`, `g` `G`, `Esc` para cerrar; `x` cierra la tarea) |
 | `1`–`4` | prioridad |
 | `d` | eliminar la tarea (pide confirmación); con el foco en el panel y un proyecto seleccionado, elimina el proyecto y sus tareas (`u` lo deshace) |
 | `u` | deshacer (hasta 50 pasos) |
@@ -92,11 +98,40 @@ En el detalle a pantalla completa (`o`):
 |---|---|
 | `]` / `[` (o `Tab` / `Shift+Tab`) | elegir la nota siguiente / anterior (`[` en la primera quita la selección); la vista se desplaza hasta ella |
 | `e` | editar la nota elegida (se abre prellenada; `Enter` guarda, `Esc` cancela) |
-| `x` o `d` | borrarla, con confirmación (`y` / `n`) |
+| `x` o `d` | borrarla, con confirmación (`y` / `n`); sin nota elegida, `x` cierra la tarea |
 | `n` | añadir una nota nueva |
 
-Sin nota elegida, `e` y `x` solo recuerdan `] elegir nota`. Editar conserva la
+Sin nota elegida, `e` solo recuerda `] elegir nota`. Editar conserva la
 fecha de la nota, y `u` deshace tanto la edición como el borrado.
+
+### Cerrar con comentario
+
+`x` abre una línea para escribir cómo se cerró la tarea. `Enter` la completa con
+ese comentario; vacío, la completa sin comentario; `Esc` cancela. El comentario
+queda como una nota con fecha que empieza por `✓ ` y se ve como «Cierre» en el
+detalle. Si la tarea se repite, el comentario va a la ocurrencia hecha y la
+siguiente queda sin él. El espacio completa al instante, sin preguntar.
+
+### Registro
+
+`gr` abre el Registro: solo tareas hechas, de la más reciente a la más antigua,
+agrupadas por día de cierre y con el comentario de cierre en la misma línea,
+después del título (« — comentario»). La búsqueda (`/`) funciona dentro. Para un informe por fechas, usa `tasktui log`.
+
+### Selección múltiple
+
+`v` marca la tarea y baja; `V` marca todas las visibles; `Esc` quita las marcas.
+Con marcas, `x`, espacio, `t`, `T`, `+`, `-`, `s`, `1`–`4`, `m` y `d` actúan sobre
+todas, y un solo `u` deshace el lote. `e`, `i` y `n` siguen sobre la tarea
+seleccionada.
+
+- En lote, `x` y el espacio solo cierran las pendientes; las ya hechas se saltan
+  y nunca se reabren. La excepción: si todas las marcadas están hechas, las
+  reabren.
+- `s` en lote solo cambia lo que escribas (la fecha, la hora o el límite que
+  pongas; lo demás se conserva) y, con la captura vacía, cancela en vez de
+  quitar la fecha.
+- `m` mueve a un proyecto (con o sin `+`; `Tab` completa) y `d` pide confirmar.
 
 ## Tema de color
 
@@ -122,6 +157,9 @@ tasktui list upcoming | inbox | all | +Trabajo | '#casa'
 tasktui list +Trabajo --all --search PR    # incluir completadas, filtrar texto
 tasktui show frlyy                         # la tarea con su descripción y notas
 tasktui done frlyy                         # completar / reabrir
+tasktui done frlyy -m "Pagado en línea"    # completar con comentario de cierre (no reabre)
+tasktui log                                # lo hecho hoy, por proyecto, con sus cierres
+tasktui log --week | --month | --from 2026-12-01 --to 2026-12-07 --project Trabajo
 tasktui edit frlyy viernes 9am p2          # cambia solo lo indicado
 tasktui edit frlyy '{25/11}'               # cambia la fecha límite
 tasktui edit frlyy --no-date | --no-deadline

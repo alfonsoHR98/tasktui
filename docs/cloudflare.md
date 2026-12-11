@@ -8,6 +8,10 @@
 > - **Editar y borrar notas:** no tiene las rutas `PATCH`/`DELETE` de notas ni
 >   las herramientas MCP `edit_note` y `delete_note`.
 >
+> - **Comentario de cierre y Registro:** no tiene `GET /api/log`, la vista `log`,
+>   `comment` en `/done` ni la herramienta MCP `work_log`. La TUI guarda el
+>   comentario igualmente, con una nota que empieza por `✓ `.
+>
 > **Usa el servidor Go en Docker:** [servidor.md](servidor.md). Para dejar el
 > Worker, exporta con `/api/export`, importa en el servidor nuevo con
 > `/api/import` y ejecuta `tasktui server connect <url-nueva>` (pasos en

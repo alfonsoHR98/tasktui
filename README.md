@@ -77,11 +77,13 @@ Para verlas en Obsidian, apunta la carpeta a tu vault:
 | Tecla | Acción | Tecla | Acción |
 |---|---|---|---|
 | `j` `k` | moverse | `a` | añadir |
-| `h` `l` | barra lateral ↔ lista | `x` | completar / reabrir |
+| `h` `l` | barra lateral ↔ lista | `x` | cerrar con comentario (espacio: al instante) |
 | `gi` `gt` `gu` `ga` | Inbox · Hoy · Próximos · Todas | `e` | editar |
-| `/` | buscar | `s` | fecha, hora y límite |
+| `gr` | Registro (lo hecho) | `s` | fecha, hora y límite |
+| `/` | buscar | `t` `T` `+` `-` | hoy · mañana · un día más / menos |
 | `o` | detalle a pantalla completa (notas: `]` `[` `e` `x`) | `n` | añadir nota |
 | `J` `K` | desplazar el panel Detalle | `r` | recargar |
+| `v` `V` | marcar (varias tareas a la vez) | `m` | mover de proyecto |
 | `u` | deshacer | `?` | todos los atajos |
 
 ![Vista de todas las tareas](docs/img/todas.png)
@@ -181,8 +183,8 @@ URL `https://tareas.tu-dominio.com/mcp/<MCP_SECRET>`, o en Claude Code:
 claude mcp add --transport http tasktui https://tareas.tu-dominio.com/mcp/<MCP_SECRET>
 ```
 
-Son 13 herramientas: listar, crear, editar, completar y borrar tareas, notas y
-proyectos. Lo que haga Claude llega en vivo a tu terminal y a la web.
+Son 14 herramientas: listar, crear, editar, completar y borrar tareas, notas y
+proyectos, y `work_log` para resumir lo hecho. Lo que haga Claude llega en vivo a tu terminal y a la web.
 Ver [docs/mcp.md](docs/mcp.md).
 
 ### En vivo
@@ -210,7 +212,7 @@ vivo y la latencia.
 | **CLI** | cada comando acepta `--json`, para scripts y agentes | [uso](docs/uso.md#cli-scripts-y-claude) |
 | **Servidor** | API JSON con SQLite y eventos en vivo, en Docker o como binario | [servidor](docs/servidor.md) · [docker](docs/docker.md) · [API](docs/api.md) |
 | **Página web** | PWA instalable servida por el mismo binario; en vivo y lee sin conexión | [web](docs/web.md) |
-| **MCP** | Claude y otras IAs manejan tus tareas con las mismas reglas (13 herramientas) | [MCP](docs/mcp.md) |
+| **MCP** | Claude y otras IAs manejan tus tareas con las mismas reglas (14 herramientas) | [MCP](docs/mcp.md) |
 | **Avisos en la Mac** | alerta nativa a la hora de la tarea, con Completar y Posponer | [abajo](#avisos-en-la-mac) |
 | **Respaldo** | `tasktui export` a Markdown y `/api/export` en JSON | [servidor](docs/servidor.md#respaldos) |
 
@@ -276,7 +278,8 @@ Para reportar una vulnerabilidad, lee [SECURITY.md](SECURITY.md).
 - **Ideas abiertas:** otras bases además de SQLite, abrir la tarea en Obsidian.
 
 Ya publicado: binarios en GitHub Releases, imagen en GHCR, `install.sh`,
-`server connect` y `server status`, sincronización en vivo y notas editables.
+`server connect` y `server status`, sincronización en vivo, notas editables,
+comentario de cierre y Registro.
 Todo el detalle está en [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribuir

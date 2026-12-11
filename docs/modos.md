@@ -63,6 +63,12 @@ tiene prioridad (útil para pruebas).
 | Subtarea | tarea con sangría |
 | Descripción | texto con sangría bajo la tarea (`    Recibo de CFE`) |
 | Nota | viñeta con sangría bajo la tarea (`    - 2026-11-06: llamé, sigue pendiente`) |
+| Cierre | una nota cuyo texto empieza por `✓ ` (`    - 2026-11-09: ✓ Pagado en línea`) |
+
+El comentario de cierre es una nota normal: no hay campo nuevo ni migración, así
+que se ve igual en Obsidian, en la web y en el servidor. Cuenta como cierre la
+última nota que empieza por `✓ `, sin contar las de fecha anterior a la de
+completada. Una tarea que se repite deja el comentario en la ocurrencia hecha.
 
 La descripción y las notas se mueven y se borran junto con su tarea.
 

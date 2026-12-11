@@ -4,15 +4,23 @@ El servidor expone `POST /mcp/<MCP_SECRET>` (MCP por HTTP,
 solo JSON). Así una IA puede consultar y manejar tus tareas con las mismas
 reglas que la TUI (captura rápida, repeticiones…).
 
-Son **13 herramientas**: `list_tasks`, `get_task`, `add_task`, `update_task`,
+Son **14 herramientas**: `list_tasks`, `get_task`, `add_task`, `update_task`,
 `complete_task`, `delete_task`, `add_note`, `edit_note`, `delete_note`,
-`list_projects`, `create_project`, `delete_project` y `list_labels`.
+`list_projects`, `create_project`, `delete_project`, `list_labels` y `work_log`.
 
 Los cambios que haga Claude por el MCP llegan **en vivo** a la TUI
 (`● en vivo`) y a la web, sin recargar.
 
 `edit_note` (`id`, `n`, `text`) y `delete_note` (`id`, `n`): `n` es la posición
 de la nota empezando en 1, en el orden en que `get_task` las devuelve.
+
+`complete_task` acepta `comment`: cómo se cerró la tarea. Se guarda como nota de
+cierre (`✓ …`) y, con comentario, nunca reabre una tarea hecha.
+
+`work_log` (`from`, `to`, `project`, todos opcionales) devuelve lo hecho en un
+rango, por proyecto y con el comentario de cierre; sin fechas, solo hoy. Sirve
+para pedir resúmenes: «¿qué hice esta semana en Trabajo?». `list_tasks` también
+acepta la vista `log`.
 
 > **El secreto va en la URL** porque los conectores de claude.ai no envían
 > cabeceras personalizadas. Trátalo como una contraseña: usa siempre HTTPS, no
@@ -54,8 +62,8 @@ curl -s -X POST "https://tu-servidor/mcp/<MCP_SECRET>" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
 ```
 
-El Worker de Cloudflare ([heredado](cloudflare.md)) no tiene `edit_note` ni
-`delete_note`.
+El Worker de Cloudflare ([heredado](cloudflare.md)) no tiene `edit_note`,
+`delete_note` ni `work_log`, y `complete_task` ignora `comment`.
 
 Después de actualizar el servidor, en claude.ai desconecta y vuelve a conectar
 el conector para que recargue la lista de herramientas.

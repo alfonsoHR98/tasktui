@@ -37,6 +37,7 @@ make site        # sirve la página del proyecto en http://127.0.0.1:8931
 | `views.go` | vistas Inbox/Hoy/Próximos/Todas/Proyecto/Etiqueta |
 | `dto.go` | la tarea en JSON: contrato de `--json` y de la API |
 | `mcp.go` | herramientas y protocolo del servidor MCP (sin E/S) |
+| `report.go` | informe de lo hecho en un rango (`log`, `/api/log`, `work_log`) |
 
 La captura rápida se prueba con miles de combinaciones raras de texto y números
 enormes para que ninguna entrada pueda tumbar el programa

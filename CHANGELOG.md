@@ -6,6 +6,37 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ## Sin publicar
 
+## 0.5.0 — 2026-12-11
+
+Cerrar una tarea ahora puede llevar un comentario, y hay un Registro de lo hecho.
+
+### Añadido
+- **Comentario de cierre.** Al completar una tarea puedes decir cómo se cerró. Se
+  guarda como una nota con fecha que empieza por `✓ `; no cambia el formato de los
+  archivos ni la base. En la TUI, `x` pide el comentario (Enter vacío cierra sin
+  comentario). En la CLI, `tasktui done <id> -m "…"`. En la web, el detalle de una
+  tarea pendiente tiene el campo «¿Cómo se cerró? (opcional)». Claude lo recibe
+  con `comment` en `complete_task`.
+- **Registro.** Vista de lo hecho, de lo más reciente a lo más antiguo, con el
+  comentario de cierre (en la TUI, en la misma línea tras el título; en la web,
+  debajo de cada tarea): `gr` en la TUI, `view=log` en la API y
+  Registro en la pantalla Proyectos de la web.
+- **Informe de lo hecho.** `tasktui log` (`--week`, `--month`, `--from`, `--to`,
+  `--project`, `--json`), `GET /api/log` y la herramienta MCP `work_log` (ya son
+  14 herramientas) agrupan lo hecho por proyecto, en Markdown o JSON.
+- **TUI:** `m` mueve la tarea a otro proyecto; `+` y `-` suman o restan un día;
+  `T` la pasa a mañana. `v` marca tareas (`V` todas las visibles, `Esc` quita las
+  marcas) y las acciones se aplican a todas las marcadas; un solo `u` deshace el
+  lote.
+- La búsqueda mira también la descripción, las notas y el id, sin importar
+  acentos.
+
+### Cambiado
+- En la TUI, `x` cierra con comentario y el espacio completa o reabre al instante.
+  En el detalle, `x` sin nota elegida cierra la tarea; con nota elegida, la borra.
+- La API `POST /api/tasks/:id/done` acepta `{"comment"}`. Con comentario nunca
+  reabre una tarea hecha: solo añade la nota.
+
 ## 0.4.1 — 2026-12-09
 
 ### Corregido

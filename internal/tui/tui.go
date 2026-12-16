@@ -64,6 +64,7 @@ const (
 	modeConfirm
 	modeHelp
 	modeDetail // detalle de la tarea a pantalla completa
+	modeChat   // escribiendo en el panel de chat con IA
 )
 
 type model struct {
@@ -89,22 +90,28 @@ type model struct {
 	confNote int    // número de la nota a borrar en Confirm (0 = no es una nota)
 	confDet  bool   // la confirmación se abrió desde el detalle a pantalla completa
 
-	focus    focus
-	mode     mode
-	inKind   inputKind
-	inID     string          // id de la tarea de Edit/Schedule/Note/Confirm
-	inProj   string          // proyecto a eliminar en Confirm (vacío si es una tarea)
-	inIDs    []string        // tareas de una captura o confirmación de lote (vacío si es una sola)
-	marked   map[string]bool // tareas marcadas con «v», por id
-	helpOff  int             // desplazamiento de la ayuda cuando no cabe
-	input    input
-	query    string
-	showDone bool
-	msg      string
-	pendingG bool
-	sugg     int
-	undo     []undoEntry
-	quitting bool
+	focus     focus
+	mode      mode
+	chats     map[string]*chat // chat con IA por tarea
+	chatCur   *chat            // el que muestra el panel
+	chatOn    bool             // panel de chat visible (reemplaza al Detalle)
+	pick      bool             // selector de agente abierto
+	newProjOK string           // proyecto nuevo ya avisado: el siguiente Enter lo crea
+	pickSel   int
+	inKind    inputKind
+	inID      string          // id de la tarea de Edit/Schedule/Note/Confirm
+	inProj    string          // proyecto a eliminar en Confirm (vacío si es una tarea)
+	inIDs     []string        // tareas de una captura o confirmación de lote (vacío si es una sola)
+	marked    map[string]bool // tareas marcadas con «v», por id
+	helpOff   int             // desplazamiento de la ayuda cuando no cabe
+	input     input
+	query     string
+	showDone  bool
+	msg       string
+	pendingG  bool
+	sugg      int
+	undo      []undoEntry
+	quitting  bool
 
 	// Sincronización con el almacén (en remoto, la red va fuera del hilo de la UI).
 	syncing    bool      // hay una sincronización en curso
@@ -618,6 +625,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onLive(msg)
 	case descMsg:
 		return m, m.finishDescription(msg)
+	case agentMsg:
+		return m, m.finishAgent(msg)
+	case chatDoneMsg:
+		return m, m.finishChat(msg)
+	case chatTickMsg:
+		if m.anyChatRunning() {
+			return m, chatTick()
+		}
 	case tea.KeyMsg:
 		cmd := m.onKey(msg)
 		if m.quitting {
@@ -687,6 +702,8 @@ func (m *model) onKey(k tea.KeyMsg) tea.Cmd {
 		return m.onInputKey(k)
 	case modeDetail:
 		return m.onDetailKey(k)
+	case modeChat:
+		return m.onChatKey(k)
 	default:
 		return m.onNormalKey(k)
 	}
@@ -707,7 +724,7 @@ func (m *model) onInputKey(k tea.KeyMsg) tea.Cmd {
 		m.closeInput()
 	case tea.KeyEnter:
 		m.closeInput()
-		m.submit()
+		return m.submit()
 	case tea.KeyTab:
 		m.acceptCompletion()
 	case tea.KeyDown, tea.KeyUp:
@@ -804,6 +821,10 @@ func (m *model) onNormalKey(k tea.KeyMsg) tea.Cmd {
 	case "esc":
 		if len(m.marked) > 0 {
 			m.marked = nil
+			return nil
+		}
+		if m.chatOn && m.query == "" {
+			m.chatOn = false
 			return nil
 		}
 		m.query = ""
@@ -1057,18 +1078,34 @@ func (m *model) onTaskKey(key string) tea.Cmd {
 		return m.editDescription(id, t.Description)
 	case "n":
 		m.openInput(inNote, id, "")
+	case "c":
+		m.openChat(t)
+	case "C":
+		return m.openAgent(t, "")
 	}
 	return nil
 }
 
-func (m *model) submit() {
+func (m *model) submit() tea.Cmd {
 	text := m.input.text()
 	today := m.today
 	q := core.ParseQuickIn(text, today, m.store.Projects())
 	id, ids := m.inID, m.inIDs
 	m.inIDs = nil
+	// Un +Proyecto que no existe lo crearía en silencio (un error de tecleo basta):
+	// la primera vez pide confirmar con otro Enter.
+	if (m.inKind == inAdd || m.inKind == inEdit) && q.Project != nil {
+		key := core.ProjectKey(*q.Project)
+		if _, ok := core.MatchProject(m.store.Projects(), *q.Project); !ok && m.newProjOK != key {
+			m.newProjOK = key
+			m.openInput(m.inKind, id, text)
+			m.msg = fmt.Sprintf("«%s» es un proyecto NUEVO: Enter otra vez para crearlo, o corrígelo", *q.Project)
+			return nil
+		}
+	}
+	m.newProjOK = ""
 	if len(ids) > 0 && m.submitBatch(ids, text) {
-		return
+		return nil
 	}
 	switch m.inKind {
 	case inClose:
@@ -1078,13 +1115,13 @@ func (m *model) submit() {
 		name, _ := m.moveName(text)
 		if name == "" {
 			m.msg = "Cancelado"
-			return
+			return nil
 		}
 		m.moveTasks(ids0(id, ids), name)
 	case inAdd:
 		if q.Text == "" {
 			m.msg = "La tarea necesita texto"
-			return
+			return nil
 		}
 		t := core.NewTask(q.Text)
 		t.Labels = q.Labels
@@ -1117,14 +1154,14 @@ func (m *model) submit() {
 	case inEdit:
 		if q.Text == "" {
 			m.msg = "La tarea necesita texto"
-			return
+			return nil
 		}
 		m.mutate(func(s store.Store) (string, string, error) {
 			return "Guardada", "", s.Update(id, func(t *core.Task) { q.ApplyFull(t) })
 		})
 	case inNote:
 		if strings.TrimSpace(text) == "" {
-			return
+			return nil
 		}
 		m.mutate(func(s store.Store) (string, string, error) {
 			return "Nota añadida", "", s.AddNote(id, text)
@@ -1132,7 +1169,7 @@ func (m *model) submit() {
 	case inEditNote:
 		if strings.TrimSpace(text) == "" {
 			m.msg = "La nota está vacía (x la borra)"
-			return
+			return nil
 		}
 		n := m.inNoteN
 		m.mutate(func(s store.Store) (string, string, error) {
@@ -1141,7 +1178,7 @@ func (m *model) submit() {
 	case inSchedule:
 		if strings.TrimSpace(text) != "" && q.Due == nil && q.Deadline == nil {
 			m.msg = fmt.Sprintf("No entendí la fecha «%s»", text)
-			return
+			return nil
 		}
 		m.mutate(func(s store.Store) (string, string, error) {
 			err := s.Update(id, func(t *core.Task) {
@@ -1157,6 +1194,7 @@ func (m *model) submit() {
 			return msg, "", err
 		})
 	}
+	return nil
 }
 
 // ---------- descripción en $EDITOR ----------

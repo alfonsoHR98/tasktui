@@ -300,3 +300,40 @@ func TestDetallePantallaCompleta(t *testing.T) {
 		t.Error("q en el detalle solo debe cerrarlo")
 	}
 }
+
+func TestProyectoNuevoPideConfirmar(t *testing.T) {
+	m := newTestModel(t, 120, 30)
+	n := len(m.store.Tasks())
+	key(m, "a")
+	typeText(m, "Prueba +Zzzz")
+	key(m, "enter")
+	if m.mode != modeInput || len(m.store.Tasks()) != n || !strings.Contains(m.msg, "NUEVO") {
+		t.Fatalf("la primera vez debe avisar y no crear: mode=%v n=%d msg=%q", m.mode, len(m.store.Tasks()), m.msg)
+	}
+	key(m, "enter")
+	if len(m.store.Tasks()) != n+1 {
+		t.Fatalf("el segundo Enter debe crear la tarea")
+	}
+	// Un proyecto que ya existe no pide nada.
+	key(m, "a")
+	typeText(m, "Otra +Finanzas")
+	key(m, "enter")
+	if len(m.store.Tasks()) != n+2 {
+		t.Fatalf("un proyecto existente se guarda directo")
+	}
+}
+
+func TestEditarProyectoNuevoPideConfirmar(t *testing.T) {
+	m := newTestModel(t, 120, 30)
+	key(m, "e")
+	m.input.set("Pagar luz +Finanzasxit") // como si «xit» se pegara al nombre
+	key(m, "enter")
+	for _, p := range m.store.Projects() {
+		if strings.HasSuffix(p, "xit") {
+			t.Fatalf("no debe crear el proyecto %q sin confirmar", p)
+		}
+	}
+	if m.mode != modeInput {
+		t.Fatal("debe quedar la captura abierta esperando confirmación")
+	}
+}

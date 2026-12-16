@@ -3,7 +3,9 @@ package store
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -14,6 +16,23 @@ import (
 //	data_dir = "~/Library/Mobile Documents/iCloud~md~obsidian/Documents/MiVault/Tareas"
 //	remoto = true          # usar el servidor de servidor.toml (por defecto, si existe)
 //	theme = "aurora"       # o "ansi": los 16 colores de tu terminal
+//	agente = "claude"      # agente de la tecla c (chat con el contexto de la tarea)
+//
+//	destino = "herdr"      # "herdr", "ghostty" o "aqui" (suspende la TUI); sin esto se elige solo
+//
+//	[agentes]              # corren en tu shell interactiva: valen alias (clp, cln…)
+//	clp = "clp {prompt}"
+//	aider = "aider --message-file {file}"
+//
+//	chat_agente = "clp"    # el que usa el chat (tecla c) al abrir
+//
+//	[chat]                 # entradas del selector Ctrl+G: agente y modelo
+//	clp = "clp -p {prompt} {session_flag} --allowedTools 'Bash(tasktui:*)'"
+//	clp-haiku = "clp --model haiku -p {prompt} {session_flag}"
+//	cln = "cln -p {prompt} {session_flag}"
+//
+//	[agente_dirs]          # opcional: carpeta de trabajo por proyecto
+//	"Ramírez Medellín" = "~/work/ramirez"
 //
 // El servidor va aparte, en ~/.config/tasktui/servidor.toml (permisos 600, porque
 // guarda el token):
@@ -30,6 +49,22 @@ type config struct {
 	DataDir *string `toml:"data_dir,omitempty"`
 	Remoto  *bool   `toml:"remoto,omitempty"`
 	Theme   *string `toml:"theme,omitempty"`
+	// Agente es el agente por defecto (tecla c en la TUI); Agentes, sus comandos
+	// ({prompt} = contexto de la tarea, {file} = archivo .md con ese contexto);
+	// AgenteDirs, la carpeta de trabajo por proyecto.
+	Agente *string `toml:"agente,omitempty"`
+	// Destino: "herdr" (pestaña nueva) o "aqui" (suspende la TUI). Por defecto,
+	// herdr si la TUI corre dentro de herdr.
+	Destino *string `toml:"destino,omitempty"`
+	// Popup: en herdr, abrir el agente (tecla C) en un popup flotante (plugin
+	// local.tasktui-chat) en vez de un split. Por defecto sí.
+	Popup      *bool             `toml:"popup,omitempty"`
+	Agentes    map[string]string `toml:"agentes,omitempty"`
+	AgenteDirs map[string]string `toml:"agente_dirs,omitempty"`
+	// Chat: agentes/modelos del panel de chat (tecla c). Cada uno es un comando
+	// no interactivo con {prompt} y {session_flag} (o {session}).
+	Chat      map[string]string `toml:"chat,omitempty"`
+	ChatAgent *string           `toml:"chat_agente,omitempty"`
 }
 
 // Server es el servidor de tasktui al que conectarse.
@@ -205,4 +240,114 @@ func Open() (Store, error) {
 		return OpenRemote(*m.Server)
 	}
 	return OpenFiles(m.Dir)
+}
+
+// AgentConfig devuelve el agente por defecto, los comandos (los integrados más
+// los de config.toml) y la carpeta de trabajo de cada proyecto (ya expandida).
+func AgentConfig() (def string, cmds map[string]string, dirs map[string]string) {
+	cmds = map[string]string{
+		"claude":   "claude {prompt}",
+		"codex":    "codex {prompt}",
+		"gemini":   "gemini -i {prompt}",
+		"opencode": "opencode --prompt {prompt}",
+	}
+	def, dirs = "claude", map[string]string{}
+	c, err := loadConfig()
+	if err != nil {
+		return
+	}
+	if c.Agente != nil && *c.Agente != "" {
+		def = *c.Agente
+	}
+	if len(c.Agentes) > 0 {
+		// Si defines tus agentes, la lista es solo la tuya.
+		cmds = map[string]string{}
+	}
+	for k, v := range c.Agentes {
+		cmds[k] = v
+	}
+	for k, v := range c.AgenteDirs {
+		dirs[k] = expand(v)
+	}
+	return
+}
+
+// AgentDestino dice dónde abrir el agente: "herdr" (panel a la derecha), "ghostty"
+// (split de Ghostty por AppleScript) o "aqui" (suspende la TUI). Si config.toml
+// pide uno que no está disponible, se elige solo: herdr si la TUI corre dentro
+// de herdr, Ghostty si corre en Ghostty, y si no, "aqui".
+func AgentDestino() string {
+	inHerdr, inGhostty := false, os.Getenv("TERM_PROGRAM") == "ghostty"
+	if os.Getenv("HERDR_ENV") != "" {
+		if _, err := exec.LookPath("herdr"); err == nil {
+			inHerdr = true
+		}
+	}
+	if _, err := exec.LookPath("osascript"); err != nil {
+		inGhostty = false
+	}
+	c, _ := loadConfig()
+	if c.Destino != nil {
+		switch *c.Destino {
+		case "aqui":
+			return "aqui"
+		case "herdr":
+			if inHerdr {
+				return "herdr"
+			}
+		case "ghostty":
+			if inGhostty {
+				return "ghostty"
+			}
+		}
+	}
+	switch {
+	case inHerdr:
+		return "herdr"
+	case inGhostty:
+		return "ghostty"
+	}
+	return "aqui"
+}
+
+// ChatConfig devuelve el agente por defecto del chat y las plantillas del
+// selector. {prompt} es el mensaje, {session_flag} pasa "--session-id X" la
+// primera vez y "--resume X" después (si la plantilla no lo usa, se reenvía el
+// historial en cada mensaje). Si defines [chat], la lista es solo la tuya.
+func ChatConfig() (def string, cmds map[string]string) {
+	cmds = map[string]string{
+		"claude":   "claude -p {prompt} {session_flag}",
+		"codex":    "codex exec {prompt}",
+		"gemini":   "gemini -p {prompt}",
+		"opencode": "opencode run {prompt}",
+	}
+	agent, _, _ := AgentConfig()
+	c, _ := loadConfig()
+	if len(c.Chat) > 0 {
+		cmds = map[string]string{}
+		for k, v := range c.Chat {
+			cmds[k] = v
+		}
+	}
+	if c.ChatAgent != nil {
+		def = *c.ChatAgent
+	}
+	if _, ok := cmds[def]; !ok {
+		def = agent
+	}
+	if _, ok := cmds[def]; !ok {
+		names := make([]string, 0, len(cmds))
+		for k := range cmds {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		def = names[0]
+	}
+	return
+}
+
+// AgentPopup dice si, dentro de herdr, el agente interactivo va en un popup.
+func AgentPopup() bool {
+	c, _ := loadConfig()
+	return c.Popup == nil || *c.Popup
 }

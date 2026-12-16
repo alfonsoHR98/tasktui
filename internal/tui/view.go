@@ -30,12 +30,21 @@ func (m *model) View() string {
 		return strings.Join(frame, "\n")
 	}
 	dw, dh := m.detailDims()
+	panel := m.drawDetail
+	if m.chatOn && m.chatCur != nil {
+		panel = m.drawChat
+		if rightW >= 120 {
+			dw = min(max(rightW/2, 50), rightW-40)
+		} else {
+			dh = max(dh, mainH*3/5)
+		}
+	}
 	if rightW >= 120 {
 		listBox = m.drawList(rightW-dw, mainH)
-		detailBox = m.drawDetail(dw, dh)
+		detailBox = panel(dw, dh)
 	} else {
 		listBox = m.drawList(rightW, mainH-dh)
-		detailBox = m.drawDetail(rightW, dh)
+		detailBox = panel(rightW, dh)
 	}
 	var rightCol []string
 	if rightW >= 120 {
@@ -64,6 +73,10 @@ func (m *model) View() string {
 		frame = m.drawInput(frame)
 	case modeHelp:
 		frame = m.drawHelp(frame)
+	case modeChat:
+		if m.pick && m.chatCur != nil {
+			frame = m.drawPicker(frame)
+		}
 	}
 	return strings.Join(frame, "\n")
 }
@@ -711,6 +724,8 @@ func (m *model) statusLine() string {
 		name, bg = "AYUDA", magentaC
 	case modeDetail:
 		name, bg = "DETALLE", blueC
+	case modeChat:
+		name, bg = "CHAT", magentaC
 	}
 	if m.mode == modeNormal && len(m.marked) > 0 {
 		name, bg = fmt.Sprintf("%d MARCADAS", len(m.marked)), yellowC
@@ -753,6 +768,9 @@ func (m *model) statusLine() string {
 				hints = [][2]string{{"]/[", "otra nota"}, {"e", "editar nota"}, {"x", "borrar nota"}, {"n", "nueva nota"},
 					{"j/k", "desplazar"}, {"esc", "cerrar"}}
 			}
+		}
+		if m.mode == modeChat {
+			hints = [][2]string{{"Enter", "enviar"}, {"Ctrl+G", "agente/modelo"}, {"↑↓", "desplazar"}, {"Tab", "ir a la lista"}, {"Esc", "cerrar"}}
 		}
 		// Solo los atajos que caben enteros (y dejando sitio a la derecha si se puede).
 		limit := m.w - width(left) - width(right) - 2
@@ -976,6 +994,7 @@ var helpKeys = [][2]string{
 	{"+  -", "posponer / adelantar un día"},
 	{"i", "descripción en $EDITOR"},
 	{"n", "añadir una nota con fecha"},
+	{"c  C", "chat con IA en un panel (Ctrl+G agente · Tab lista · Esc cierra) · C: agente interactivo en otro panel"},
 	{"m", "mover a otro proyecto (Tab completa)"},
 	{"1 2 3 4", "prioridad"},
 	{"d", "eliminar (en el panel lateral: el proyecto)"},

@@ -6,6 +6,24 @@ Los cambios que nota quien usa tasktui. El formato sigue
 
 ## Sin publicar
 
+### Página
+- La página del proyecto pasa a **https://tasktui.madara.dev** (Vercel, carpeta
+  `site/`) y deja GitHub Pages. SEO: título y descripción, URL canónica, Open Graph
+  y Twitter con imagen absoluta, datos estructurados `SoftwareApplication`,
+  `robots.txt` y `sitemap.xml`. Sección nueva sobre el chat con IA.
+
+### Añadido
+- **Chat con IA en la TUI.** `c` abre, a la derecha y en lugar del Detalle, un chat
+  sobre la tarea seleccionada: historial, caja de pregunta y selector de agente o
+  modelo (`Ctrl+G`). Cada mensaje corre tu agente en modo no interactivo (por
+  ejemplo `claude -p`) con la tarea como contexto; `--session-id` y `--resume`
+  conservan la conversación. Se configura en `[chat]` de `config.toml`.
+- **Agente interactivo.** `C` abre el agente completo con el contexto de la tarea:
+  en un popup de herdr (plugin local), en un split de herdr o de Ghostty, o
+  suspendiendo la TUI. El destino se detecta solo.
+- **Aviso de proyecto nuevo.** Al añadir o editar con un `+Proyecto` que no existe,
+  el primer `Enter` pide confirmar, para que un error de tecleo no cree proyectos.
+
 ## 0.5.0 — 2026-12-11
 
 Cerrar una tarea ahora puede llevar un comentario, y hay un Registro de lo hecho.

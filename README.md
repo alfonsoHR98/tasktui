@@ -12,7 +12,7 @@ navegador, el iPhone y Claude.
 [![Go](https://img.shields.io/github/go-mod/go-version/alfonsoHR98/tasktui?color=6FD9C4)](go.mod)
 [![Licencia MIT](https://img.shields.io/badge/licencia-MIT-C5D98A)](LICENSE)
 
-[**Página y demo en vivo**](https://alfonsohr98.github.io/tasktui/) · [Instalar](#instalar) · [Guía de uso](docs/uso.md) · [Tenerlo en línea](docs/servidor.md) · [MCP](docs/mcp.md)
+[**Página y demo en vivo**](https://tasktui.madara.dev/) · [Instalar](#instalar) · [Guía de uso](docs/uso.md) · [Tenerlo en línea](docs/servidor.md) · [MCP](docs/mcp.md)
 
 ![tasktui en la vista Hoy](docs/img/hoy.png)
 
@@ -56,7 +56,7 @@ Otras formas:
 - **Desde el código:** `git clone https://github.com/alfonsoHR98/tasktui.git && cd tasktui && make install`
 
 ¿Sin instalar nada? `tasktui demo` abre la TUI con tareas de ejemplo (no toca
-nada tuyo), y la [página del proyecto](https://alfonsohr98.github.io/tasktui/)
+nada tuyo), y la [página del proyecto](https://tasktui.madara.dev/)
 tiene una réplica interactiva en el navegador.
 
 ## Primeros pasos en la terminal
@@ -209,6 +209,7 @@ vivo y la latencia.
 | | | Guía |
 |---|---|---|
 | **TUI** | tres paneles, detalle desplazable con descripción y notas editables, avance del día | [uso](docs/uso.md) |
+| **Chat con IA** | `c` abre un chat sobre la tarea con tu agente (claude, codex…); `C`, el agente completo | [uso](docs/uso.md#chat-con-ia) |
 | **CLI** | cada comando acepta `--json`, para scripts y agentes | [uso](docs/uso.md#cli-scripts-y-claude) |
 | **Servidor** | API JSON con SQLite y eventos en vivo, en Docker o como binario | [servidor](docs/servidor.md) · [docker](docs/docker.md) · [API](docs/api.md) |
 | **Página web** | PWA instalable servida por el mismo binario; en vivo y lee sin conexión | [web](docs/web.md) |

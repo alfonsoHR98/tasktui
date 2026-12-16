@@ -3,13 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>tasktui — tus tareas viven en tu terminal</title>
-<meta name="description" content="Herramienta de trabajo en terminal: TUI y CLI en Go, captura rápida en lenguaje natural y un servidor propio que mantiene en vivo la terminal, la web, el iPhone y Claude.">
+<title>tasktui — gestor de tareas para la terminal (TUI y CLI en Go)</title>
+<meta name="description" content="Gestor de tareas para la terminal, en Go: TUI, CLI, captura rápida en lenguaje natural, servidor propio, web instalable, chat con IA y Claude por MCP.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://tasktui.madara.dev/">
 <meta name="theme-color" content="#0a0a0c">
-<meta property="og:title" content="tasktui — tus tareas viven en tu terminal">
-<meta property="og:description" content="TUI y CLI en Go, captura rápida en lenguaje natural, servidor propio con Docker y Claude en vivo por MCP.">
+<meta property="og:site_name" content="tasktui">
+<meta property="og:locale" content="es_MX">
 <meta property="og:type" content="website">
-<meta property="og:image" content="og.png">
+<meta property="og:url" content="https://tasktui.madara.dev/">
+<meta property="og:title" content="tasktui — gestor de tareas para la terminal (TUI y CLI en Go)">
+<meta property="og:description" content="Gestor de tareas para la terminal, en Go: TUI, CLI, captura rápida en lenguaje natural, servidor propio, web instalable, chat con IA y Claude por MCP.">
+<meta property="og:image" content="https://tasktui.madara.dev/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="2640">
+<meta property="og:image:height" content="1408">
+<meta property="og:image:alt" content="tasktui en la vista Hoy: barra lateral con proyectos, lista de tareas del día y panel de detalle">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="tasktui — gestor de tareas para la terminal (TUI y CLI en Go)">
+<meta name="twitter:description" content="Gestor de tareas para la terminal, en Go: TUI, CLI, captura rápida en lenguaje natural, servidor propio, web instalable, chat con IA y Claude por MCP.">
+<meta name="twitter:image" content="https://tasktui.madara.dev/og.png">
+<meta name="twitter:image:alt" content="tasktui en la vista Hoy: barra lateral con proyectos, lista de tareas del día y panel de detalle">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "tasktui",
+  "alternateName": "tasktui — gestor de tareas para la terminal",
+  "description": "Gestor de tareas para la terminal, en Go: TUI, CLI, captura rápida en lenguaje natural, servidor propio, web instalable, chat con IA y Claude por MCP.",
+  "url": "https://tasktui.madara.dev/",
+  "applicationCategory": "DeveloperApplication",
+  "applicationSubCategory": "Gestor de tareas",
+  "operatingSystem": "macOS, Linux",
+  "inLanguage": "es",
+  "image": "https://tasktui.madara.dev/og.png",
+  "license": "https://github.com/alfonsoHR98/tasktui/blob/main/LICENSE",
+  "codeRepository": "https://github.com/alfonsoHR98/tasktui",
+  "programmingLanguage": "Go",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "alfonsoHR98",
+    "url": "https://github.com/alfonsoHR98"
+  },
+  "featureList": [
+    "TUI y CLI en Go con captura rápida en lenguaje natural",
+    "Archivos Markdown (Obsidian Tasks) o servidor propio con SQLite",
+    "Web instalable (PWA) y avisos en la Mac",
+    "Claude y otras IAs por MCP, en vivo",
+    "Chat con IA dentro de la TUI"
+  ]
+}
+</script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/JetBrainsMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
@@ -35,6 +84,7 @@
       <li><a href="#instalar" data-spy="instalar"><i class="c-yellow">▸</i>Instalar</a></li>
       <li><a href="#enlinea" data-spy="enlinea"><i class="c-yellow">▸</i>Tenerlo en línea</a></li>
       <li><a href="#clientes" data-spy="clientes"><i class="c-sub">≡</i>Conectar</a></li>
+      <li><a href="#chat" data-spy="chat"><i class="c-mauve">#</i>Chat con IA</a></li>
       <li><a href="#datos" data-spy="datos"><i class="c-yellow">▸</i>Tus datos</a></li>
       <li><a href="#atajos" data-spy="atajos"><i class="c-yellow">▸</i>Atajos</a></li>
     </ul>
@@ -223,6 +273,27 @@
     </table>
   </section>
 
+  <section id="chat" data-section>
+    <h2>Pregúntale a tu IA, sin salir</h2>
+    <p class="lead">Pulsa <kbd>c</kbd> sobre una tarea y se abre un chat a la derecha, con la tarea
+      como contexto: descripción, notas, fechas y el resto de su proyecto. Usa el agente que ya tienes
+      (<code>claude</code>, <code>codex</code>, <code>gemini</code>…), con tu cuenta y tus alias.</p>
+    <table class="ls">
+      <caption class="vh">El chat con IA</caption>
+      <tbody>
+        <tr><th scope="row"><i class="c-mauve">c</i> Chat</th><td>Historial, caja de pregunta y selector de agente o modelo con <kbd>Ctrl</kbd>+<kbd>G</kbd>. La conversación se conserva entre mensajes.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#chat-con-ia">uso.md</a></td></tr>
+        <tr><th scope="row"><i class="c-cyan">C</i> Agente</th><td>El agente completo, con la tarea como contexto, en un popup de herdr, un split de Ghostty o la misma terminal.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#chat-con-ia">uso.md</a></td></tr>
+        <tr><th scope="row"><i class="c-green">✓</i> Seguimiento</th><td>El agente puede dejar notas o cerrar la tarea con la CLI, y la lista se actualiza sola.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
+      </tbody>
+    </table>
+    <pre class="code"><span class="cm"># ~/.config/tasktui/config.toml</span>
+chat_agente = "clp-haiku"
+
+[chat]
+clp-haiku = "clp --model haiku -p {prompt} {session_flag}"
+cln       = "cln -p {prompt} {session_flag}"</pre>
+  </section>
+
   <section id="datos" data-section>
     <h2>Tuyo de verdad</h2>
     <p class="lead">Sin cuenta, sin nube ajena. Tus tareas son texto que puedes leer, respaldar y mover.</p>
@@ -271,6 +342,9 @@ dominio</b> (p1). Hoy tocan <b>Pagar la luz</b> a las
       <div><dt><kbd>s</kbd></dt><dd>fecha, hora y límite</dd></div>
       <div><dt><kbd>i</kbd></dt><dd>descripción en tu <code>$EDITOR</code></dd></div>
       <div><dt><kbd>n</kbd></dt><dd>nota con la fecha de hoy</dd></div>
+      <div><dt><kbd>c</kbd></dt><dd>chat con IA sobre la tarea</dd></div>
+      <div><dt><kbd>m</kbd></dt><dd>mover a otro proyecto</dd></div>
+      <div><dt><kbd>g</kbd><kbd>r</kbd></dt><dd>Registro de lo hecho</dd></div>
       <div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>prioridad</dd></div>
       <div><dt><kbd>g</kbd><kbd>t</kbd></dt><dd>ir a Hoy (<kbd>gi</kbd> <kbd>gu</kbd> <kbd>ga</kbd>)</dd></div>
       <div><dt><kbd>/</kbd></dt><dd>buscar</dd></div>

@@ -80,6 +80,8 @@ temporal, sin tocar las tuyas.
 | `v` · `V` · `Esc` | marcar y bajar · marcar todas las visibles · quitar marcas |
 | `i` | editar la descripción en `$EDITOR` |
 | `n` | añadir una nota (con la fecha de hoy) |
+| `c` | chat con IA sobre la tarea (`Ctrl+G` elige agente, `Esc` cierra) |
+| `C` | agente interactivo con el contexto de la tarea |
 | `o` | abrir el detalle a pantalla completa (`j` `k`, `g` `G`, `Esc` para cerrar; `x` cierra la tarea) |
 | `1`–`4` | prioridad |
 | `d` | eliminar la tarea (pide confirmación); con el foco en el panel y un proyecto seleccionado, elimina el proyecto y sus tareas (`u` lo deshace) |
@@ -117,6 +119,51 @@ siguiente queda sin él. El espacio completa al instante, sin preguntar.
 `gr` abre el Registro: solo tareas hechas, de la más reciente a la más antigua,
 agrupadas por día de cierre y con el comentario de cierre en la misma línea,
 después del título (« — comentario»). La búsqueda (`/`) funciona dentro. Para un informe por fechas, usa `tasktui log`.
+
+### Chat con IA
+
+`c` abre un chat sobre la tarea seleccionada, a la derecha y en lugar del
+Detalle: arriba el historial (`tú` / `ia`), abajo la caja «Pregunta». La tarea
+(descripción, notas, fecha, prioridad y las demás abiertas de su proyecto) viaja
+como contexto en el primer mensaje; los siguientes reanudan la misma sesión.
+
+| Tecla | Acción |
+|---|---|
+| `Enter` | enviar |
+| `Ctrl+G` | elegir agente o modelo (la conversación empieza de nuevo en el agente) |
+| `↑` `↓` · `PgUp` `PgDn` | desplazar el historial |
+| `Tab` | volver a la lista sin cerrar el panel (`c` regresa al chat) |
+| `Esc` | borrar lo escrito; con la caja vacía, cerrar el panel |
+
+La respuesta aparece completa al terminar (sin streaming) y hay un límite de
+5 minutos. Cada tarea guarda su conversación mientras tasktui siga abierto. Como
+el agente puede usar la CLI (`tasktui note`, `tasktui done`), al responder la lista
+se sincroniza.
+
+Los agentes se definen en `config.toml`; cada entrada es un comando no interactivo
+con `{prompt}` y `{session_flag}` (`--session-id` la primera vez, `--resume`
+después). Corren en tu shell interactiva, así que valen tus alias:
+
+```toml
+chat_agente = "clp-haiku"      # el que abre por defecto
+
+[chat]
+clp = "clp -p {prompt} {session_flag} --allowedTools \"Bash(tasktui:*)\""
+clp-haiku = "clp --model haiku -p {prompt} {session_flag}"
+
+[agente_dirs]                   # carpeta de trabajo por proyecto
+"Mi proyecto" = "~/work/mi-proyecto"
+```
+
+Sin `[chat]` hay entradas de ejemplo (`claude`, `codex`, `gemini`, `opencode`); si
+la defines, la lista es solo la tuya. Una plantilla sin `{session_flag}` reenvía
+el historial en cada mensaje.
+
+`C` abre, en cambio, el agente **interactivo** (la terminal completa del agente)
+con el mismo contexto: en un popup de herdr (plugin local `tasktui-chat`), en un
+split de herdr o de Ghostty, o suspendiendo la TUI si no hay nada de eso. Su
+comando sale de `[agentes]` (`clp = "clp --model haiku {prompt}"`), y
+`destino` y `popup` en `config.toml` fuerzan el lugar.
 
 ### Selección múltiple
 

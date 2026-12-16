@@ -67,73 +67,79 @@
 <body>
 <a class="skip" href="#contenido">Saltar al contenido</a>
 
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-
-<aside class="rail" aria-label="Navegación">
+<div class="top">
   <a class="logo" href="#inicio" aria-label="tasktui, inicio">
     <svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 5h2v2H1zM3 7h2v2H3zM5 5h2v2H5zM7 3h2v2H7zM9 1h2v2H9z"/></svg>
     <span>task<b>tui</b></span>
   </a>
-
-  <nav class="pane nav" aria-label="Secciones">
-    <span class="pt">tasktui</span>
-    <ul>
-      <li><a href="#inicio" data-spy="inicio"><i class="c-blue">▣</i>Inicio</a></li>
-      <li><a href="#demo" data-spy="demo"><i class="c-green">◉</i>Demo en vivo</a></li>
-      <li><a href="#captura" data-spy="captura"><i class="c-cyan">◷</i>Captura rápida</a></li>
-      <li><a href="#instalar" data-spy="instalar"><i class="c-yellow">▸</i>Instalar</a></li>
-      <li><a href="#enlinea" data-spy="enlinea"><i class="c-yellow">▸</i>Tenerlo en línea</a></li>
-      <li><a href="#clientes" data-spy="clientes"><i class="c-sub">≡</i>Conectar</a></li>
-      <li><a href="#chat" data-spy="chat"><i class="c-mauve">#</i>Chat con IA</a></li>
-      <li><a href="#datos" data-spy="datos"><i class="c-yellow">▸</i>Tus datos</a></li>
-      <li><a href="#atajos" data-spy="atajos"><i class="c-yellow">▸</i>Atajos</a></li>
-    </ul>
-    <h2>Documentación</h2>
-    <ul>
-      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md"><i class="c-mauve">#</i>uso<em>↗</em></a></li>
-      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md"><i class="c-mauve">#</i>servidor<em>↗</em></a></li>
-      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/docker.md"><i class="c-mauve">#</i>docker<em>↗</em></a></li>
-      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md"><i class="c-mauve">#</i>mcp<em>↗</em></a></li>
-      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/api.md"><i class="c-mauve">#</i>api<em>↗</em></a></li>
-    </ul>
-    <div class="read" aria-hidden="true">
-      <div><span>leído</span><span id="read-pct">0%</span></div>
-      <div class="bar"><span id="read-bar"></span></div>
-    </div>
+  <div class="now" aria-hidden="true"><b id="now-n">00</b><span id="now-t">Inicio</span></div>
+  <nav aria-label="Principal">
+    <a href="#demo">Demo</a>
+    <a href="#instalar">Instalar</a>
+    <a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">Docs</a>
+    <a class="gh" href="https://github.com/alfonsoHR98/tasktui"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>GitHub</a>
   </nav>
+  <div class="bar" aria-hidden="true"><span id="read-bar"></span></div>
+</div>
 
-  <a class="gh" href="https://github.com/alfonsoHR98/tasktui">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
-    <span>GitHub</span>
-  </a>
-</aside>
+<div class="ruler" aria-hidden="true"><span id="read-pct">0%</span><i></i></div>
+<nav class="snav" aria-label="Secciones">
+  <a href="#inicio" data-spy="inicio">Inicio</a>
+  <a href="#demo" data-spy="demo">Demo</a>
+  <a href="#captura" data-spy="captura">Captura</a>
+  <a href="#vistas" data-spy="vistas">Vistas</a>
+  <a href="#principios" data-spy="principios">Principios</a>
+  <a href="#chat" data-spy="chat">Chat con IA</a>
+  <a href="#instalar" data-spy="instalar">Instalar</a>
+  <a href="#servidor" data-spy="servidor">Servidor</a>
+  <a href="#datos" data-spy="datos">Tus datos</a>
+  <a href="#atajos" data-spy="atajos">Atajos</a>
+</nav>
 
 <main id="contenido">
 
-  <section class="hero" id="inicio" data-section>
-    <h1>Tus tareas viven<br>en tu <span>terminal</span><i class="caret" aria-hidden="true"></i></h1>
-    <p class="lead">tasktui es una herramienta de trabajo en terminal: una TUI y una CLI en Go y captura
-      rápida en lenguaje natural. Úsala sola, o ponla en un servidor <strong>tuyo</strong> y ve cómo
-      lo que hace Claude aparece <strong>en vivo</strong> en tu terminal, en la web y en el iPhone.</p>
-    <ul class="chips" aria-label="Características">
-      <li>Un binario en Go</li>
-      <li>Markdown o SQLite</li>
-      <li>En vivo con Claude (MCP)</li>
-      <li>Licencia MIT</li>
-    </ul>
-    <div class="cta">
-      <a class="btn primary" href="#instalar">Instalar <span aria-hidden="true">→</span></a>
-      <a class="btn" href="#demo">Probar aquí mismo <span aria-hidden="true">↓</span></a>
+  <header class="hero" id="inicio" data-section data-n="00" data-t="Inicio">
+    <div class="orbit" aria-hidden="true">
+      <svg class="ring a" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49.4" pathLength="100" stroke-dasharray="40 60"/></svg>
+      <svg class="ring b" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49.4" pathLength="100" stroke-dasharray="30 70"/></svg>
+      <svg class="ring c" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49.4" pathLength="100" stroke-dasharray="46 54"/></svg>
+      <svg class="ring d" viewBox="0 0 100 100"><circle cx="50" cy="50" r="49.4" pathLength="100" stroke-dasharray="26 74"/></svg>
+      <span class="fl red" style="--i:0;--x:7%;--y:20%;--d:1.0;--t:6.5s">p1</span>
+      <span class="fl blue" style="--i:1;--x:16%;--y:66%;--d:0.6;--t:8s">+Finanzas</span>
+      <span class="fl mauve" style="--i:2;--x:80%;--y:16%;--d:0.8;--t:7s">#casa</span>
+      <span class="fl green" style="--i:3;--x:82%;--y:58%;--d:1.2;--t:9s">mañana 18:00</span>
+      <span class="fl cyan opt" style="--i:4;--x:66%;--y:82%;--d:0.5;--t:7.5s">cada mes</span>
+      <span class="fl yellow opt" style="--i:5;--x:5%;--y:44%;--d:0.9;--t:8.5s">limit viernes</span>
+      <span class="fl green opt" style="--i:6;--x:28%;--y:12%;--d:0.7;--t:6s"><kbd>x</kbd> completar</span>
+      <span class="fl blue opt" style="--i:7;--x:90%;--y:36%;--d:0.4;--t:7s"><kbd>j</kbd> <kbd>k</kbd></span>
+      <span class="fl card-t opt" style="--i:8;--x:10%;--y:82%;--d:0.8;--t:9s"><b>◉</b> Pagar la luz <span class="c-green">hoy 18:00</span></span>
     </div>
-    <div class="cmd">
-      <span class="prompt" aria-hidden="true">❯</span>
-      <code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/alfonsoHR98/tasktui/main/install.sh | sh</code>
-      <button class="copy" data-copy="#cmd-install" type="button">copiar</button>
+    <div class="hero-in">
+      <h1><span class="wm">task<b>tui</b></span><span class="tag">Tus tareas viven en tu terminal<i class="caret" aria-hidden="true"></i></span></h1>
+      <p class="lead">Una TUI y una CLI en Go con captura rápida en lenguaje natural. Úsala sola, o ponla en un servidor <strong>tuyo</strong> y ve cómo lo que hace Claude aparece <strong>en vivo</strong> en tu terminal, en la web y en el iPhone.</p>
+      <div class="cta">
+        <a class="btn primary" href="#demo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Probar la demo</a>
+        <a class="btn" href="#instalar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>Instalar</a>
+      </div>
+      <div class="cmd">
+        <span class="prompt" aria-hidden="true">❯</span>
+        <code id="cmd-install">curl -fsSL https://raw.githubusercontent.com/alfonsoHR98/tasktui/main/install.sh | sh</code>
+        <button class="copy" data-copy="#cmd-install" type="button">copiar</button>
+      </div>
+      <p class="meta"><span>macOS</span><span>Linux</span><span>Licencia MIT</span><span>Sin cuenta</span></p>
     </div>
-  </section>
+    <div class="cue" aria-hidden="true"></div>
+  </header>
+  <div class="strip" aria-label="Ejemplos de lo que entiende la captura rápida"><div class="strip-track"><ul><li style="color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)">mañana 18:00</li><li style="color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)">p1</li><li style="color:var(--blue);border-color:color-mix(in srgb,var(--blue) 45%,transparent)">+Trabajo</li><li style="color:var(--mauve);border-color:color-mix(in srgb,var(--mauve) 45%,transparent)">#casa</li><li style="color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 45%,transparent)">cada lunes</li><li style="color:var(--yellow);border-color:color-mix(in srgb,var(--yellow) 45%,transparent)">limit 20/11</li><li style="color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)">en 2 días</li><li style="color:var(--mauve);border-color:color-mix(in srgb,var(--mauve) 45%,transparent)">#cliente</li><li style="color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)">p2</li><li style="color:var(--blue);border-color:color-mix(in srgb,var(--blue) 45%,transparent)">+Finanzas</li><li style="color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 45%,transparent)">cada 3 días</li><li style="color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)">vie 9am</li><li style="color:var(--yellow);border-color:color-mix(in srgb,var(--yellow) 45%,transparent)">\hoy literal</li></ul><ul aria-hidden="true"><li style="color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)">mañana 18:00</li><li style="color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)">p1</li><li style="color:var(--blue);border-color:color-mix(in srgb,var(--blue) 45%,transparent)">+Trabajo</li><li style="color:var(--mauve);border-color:color-mix(in srgb,var(--mauve) 45%,transparent)">#casa</li><li style="color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 45%,transparent)">cada lunes</li><li style="color:var(--yellow);border-color:color-mix(in srgb,var(--yellow) 45%,transparent)">limit 20/11</li><li style="color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)">en 2 días</li><li style="color:var(--mauve);border-color:color-mix(in srgb,var(--mauve) 45%,transparent)">#cliente</li><li style="color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent)">p2</li><li style="color:var(--blue);border-color:color-mix(in srgb,var(--blue) 45%,transparent)">+Finanzas</li><li style="color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 45%,transparent)">cada 3 días</li><li style="color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent)">vie 9am</li><li style="color:var(--yellow);border-color:color-mix(in srgb,var(--yellow) 45%,transparent)">\hoy literal</li></ul></div></div>
 
-  <section class="demo" id="demo" data-section>
-    <div class="win">
+  <div class="frame">
+
+    <section class="sec" id="demo" data-section data-n="01" data-t="Demo en vivo">
+      <div class="sh"><span><span class="n">01</span> / Demo en vivo</span><span>pruébalo aquí mismo</span></div>
+      <div class="sb">
+        <h2 class="rv">Es una terminal. <em>Haz clic y úsala.</em></h2>
+        <p class="lead">Una réplica de la TUI en el navegador con tareas de ejemplo: muévete con <kbd>j</kbd> y <kbd>k</kbd>, completa con <kbd>x</kbd>, añade con <kbd>a</kbd>.</p>
+        <div class="win">
       <div class="win-bar">
         <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="win-title">tasktui demo</span>
@@ -153,14 +159,17 @@
     </div>
     <p class="demo-note">Es una réplica en el navegador con tareas de ejemplo: nada se guarda.
       En tu terminal, lo mismo con <code>tasktui demo</code>.</p>
-  </section>
+  
+      </div>
+    </section>
 
-  <section id="captura" data-section>
-    <h2>Escribe como hablas</h2>
-    <p class="lead">Una sola línea lleva fecha, hora, prioridad, proyecto, etiquetas y repetición.
-      tasktui la entiende mientras escribes, en la terminal, en la web y por la API.</p>
 
-    <div class="play">
+    <section class="sec" id="captura" data-section data-n="02" data-t="Captura rápida">
+      <div class="sh"><span><span class="n">02</span> / Captura rápida</span><span>lenguaje natural</span></div>
+      <div class="sb">
+        <h2 class="rv">Escribe como <em>hablas.</em></h2>
+        <p class="lead">Una sola línea lleva fecha, hora, prioridad, proyecto, etiquetas y repetición. tasktui la entiende mientras escribes, en la terminal, en la web y por la API.</p>
+        <div class="play">
       <label for="play-in">Prueba la captura rápida</label>
       <div class="play-input">
         <span class="prompt" aria-hidden="true">❯</span>
@@ -177,13 +186,98 @@
         <button type="button" data-ex="Leer \hoy de Saramago +Lectura #libros">palabra literal</button>
       </div>
     </div>
-  </section>
 
-  <section id="instalar" data-section>
-    <h2>Instálalo en minutos</h2>
-    <p class="lead">Una línea y listo. Funciona en macOS y Linux (amd64 y arm64) y no pide <code>sudo</code>.</p>
+      </div>
+    </section>
 
-    <div class="tabs">
+
+    <section class="sec" id="vistas" data-section data-n="03" data-t="Las vistas">
+      <div class="sh"><span><span class="n">03</span> / Las vistas</span><span>así se ve de verdad</span></div>
+      <div class="sb">
+        <h2 class="rv">Capturas reales. <em>Cero maquetas.</em></h2>
+        <p class="lead">Estas son pantallas de tasktui en una terminal. Haz clic en cualquiera para verla grande.</p>
+        <ul class="gal">
+        <li><button class="card" type="button" style="--c:var(--green)" data-full="img/hoy.png" data-cap="Hoy: Lo vencido y lo de hoy, agrupado por día, con el detalle a un lado.">
+          <span class="card-h"><span class="badge">01</span><span>Vista Hoy</span></span>
+          <img src="img/hoy.png" alt="La vista Hoy de tasktui: tareas vencidas y de hoy agrupadas por día, con el detalle de la tarea a la derecha" width="1400" height="746" loading="lazy" decoding="async">
+          <span class="card-f"><b>Hoy</b><span>Lo vencido y lo de hoy, agrupado por día, con el detalle a un lado.</span></span>
+        </button></li>
+        <li><button class="card" type="button" style="--c:var(--blue)" data-full="img/todas.png" data-cap="Todas: Todo lo abierto, agrupado por proyecto.">
+          <span class="card-h"><span class="badge">02</span><span>Todas</span></span>
+          <img src="img/todas.png" alt="La vista Todas: las tareas de cada proyecto en su propio grupo" width="1400" height="746" loading="lazy" decoding="async">
+          <span class="card-f"><b>Todas</b><span>Todo lo abierto, agrupado por proyecto.</span></span>
+        </button></li>
+        <li><button class="card" type="button" style="--c:var(--mauve)" data-full="img/captura.png" data-cap="Captura rápida: Escribes una línea y ves cómo la entendió antes de guardar.">
+          <span class="card-h"><span class="badge">03</span><span>Captura</span></span>
+          <img src="img/captura.png" alt="La ventana de captura rápida con la vista previa de lo que entendió: fecha, prioridad, repetición, etiqueta y proyecto" width="1400" height="746" loading="lazy" decoding="async">
+          <span class="card-f"><b>Captura rápida</b><span>Escribes una línea y ves cómo la entendió antes de guardar.</span></span>
+        </button></li>
+        <li><button class="card" type="button" style="--c:var(--yellow)" data-full="img/lateral.png" data-cap="Proyectos y etiquetas: Cambia de proyecto con h y l; el avance del día siempre a la vista.">
+          <span class="card-h"><span class="badge">04</span><span>Proyectos</span></span>
+          <img src="img/lateral.png" alt="La barra lateral con proyectos, etiquetas y el avance del día, con el proyecto Finanzas seleccionado" width="1400" height="746" loading="lazy" decoding="async">
+          <span class="card-f"><b>Proyectos y etiquetas</b><span>Cambia de proyecto con h y l; el avance del día siempre a la vista.</span></span>
+        </button></li>
+        <li><button class="card" type="button" style="--c:var(--cyan)" data-full="img/ayuda.png" data-cap="Atajos: Todos los atajos a un <kbd>?</kbd> de distancia.">
+          <span class="card-h"><span class="badge">05</span><span>Ayuda</span></span>
+          <img src="img/ayuda.png" alt="El panel de atajos superpuesto sobre la vista Hoy" width="1400" height="746" loading="lazy" decoding="async">
+          <span class="card-f"><b>Atajos</b><span>Todos los atajos a un <kbd>?</kbd> de distancia.</span></span>
+        </button></li>
+        <li><button class="card" type="button" style="--c:var(--red)" data-full="img/estrecha.png" data-cap="Se adapta: En una ventana angosta el detalle pasa debajo de la lista.">
+          <span class="card-h"><span class="badge">06</span><span>Ventana angosta</span></span>
+          <img src="img/estrecha.png" alt="tasktui en una ventana angosta, con el detalle debajo de la lista" width="1400" height="1148" loading="lazy" decoding="async">
+          <span class="card-f"><b>Se adapta</b><span>En una ventana angosta el detalle pasa debajo de la lista.</span></span>
+        </button></li>
+      </ul>
+      </div>
+    </section>
+
+
+    <section class="sec" id="principios" data-section data-n="04" data-t="Principios">
+      <div class="sh"><span><span class="n">04</span> / Principios</span><span>seis ideas</span></div>
+      <div class="sb">
+        <h2 class="rv">Una herramienta. <em>Tus reglas.</em></h2>
+        <div class="pr-grid">
+        <article class="pri" style="--c:var(--green)"><div class="k">01</div><h3>Es tuyo</h3><p>Tus tareas son archivos Markdown compatibles con Obsidian Tasks. Sin cuenta, sin nube ajena, y <code>tasktui export</code> cuando quieras irte.</p></article>
+        <article class="pri" style="--c:var(--blue)"><div class="k">02</div><h3>Un binario, nada más</h3><p>Hecho en Go. Sin Electron ni runtime que instalar: lo copias y corre en macOS y Linux.</p></article>
+        <article class="pri" style="--c:var(--mauve)"><div class="k">03</div><h3>Se siente familiar</h3><p>Si usas vim ya sabes moverte: <code>j</code> <code>k</code> <code>gg</code> <code>/</code>. Deshacer de hasta 50 pasos.</p></article>
+        <article class="pri" style="--c:var(--yellow)"><div class="k">04</div><h3>Habla tu idioma</h3><p>Escribe «Pagar la luz mañana 18:00 p1 +Finanzas» y lo entiende en español, mientras escribes.</p></article>
+        <article class="pri" style="--c:var(--cyan)"><div class="k">05</div><h3>Listo para agentes</h3><p>Cada comando acepta <code>--json</code>, el servidor MCP expone 14 herramientas y con <code>c</code> chateas con tu IA sobre la tarea.</p></article>
+        <article class="pri" style="--c:var(--red)"><div class="k">06</div><h3>También fuera de la terminal</h3><p>Web instalable en el iPhone, avisos nativos en la Mac y un servidor tuyo que mantiene todo en vivo.</p></article>
+      </div>
+      </div>
+    </section>
+
+
+    <section class="sec" id="chat" data-section data-n="05" data-t="Chat con IA">
+      <div class="sh"><span><span class="n">05</span> / Chat con IA</span><span>c · C</span></div>
+      <div class="sb">
+        <h2 class="rv">Pregúntale a tu IA, <em>sin salir.</em></h2>
+        <p class="lead">Pulsa <kbd>c</kbd> sobre una tarea y se abre un chat a la derecha, con la tarea como contexto: descripción, notas, fechas y el resto de su proyecto. Usa el agente que ya tienes (<code>claude</code>, <code>codex</code>, <code>gemini</code>…), con tu cuenta y tus alias.</p>
+        <table class="ls">
+      <caption class="vh">El chat con IA</caption>
+      <tbody>
+        <tr><th scope="row">Chat</th><td>Historial, caja de pregunta y selector de agente o modelo con <kbd>Ctrl</kbd>+<kbd>G</kbd>. La conversación se conserva entre mensajes.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#chat-con-ia">uso.md</a></td></tr>
+        <tr><th scope="row">Agente</th><td>El agente completo, con la tarea como contexto, en un popup de herdr, un split de Ghostty o la misma terminal.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#chat-con-ia">uso.md</a></td></tr>
+        <tr><th scope="row">Seguimiento</th><td>El agente puede dejar notas o cerrar la tarea con la CLI, y la lista se actualiza sola.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
+      </tbody>
+    </table>
+    <pre class="code"><span class="cm"># ~/.config/tasktui/config.toml</span>
+chat_agente = "clp-haiku"
+
+[chat]
+clp-haiku = "clp --model haiku -p {prompt} {session_flag}"
+cln       = "cln -p {prompt} {session_flag}"</pre>
+
+      </div>
+    </section>
+
+
+    <section class="sec" id="instalar" data-section data-n="06" data-t="Instalar">
+      <div class="sh"><span><span class="n">06</span> / Instalar</span><span>macOS · Linux</span></div>
+      <div class="sb">
+        <h2 class="rv">Instálalo <em>en minutos.</em></h2>
+        <p class="lead">Una línea y listo. Funciona en macOS y Linux (amd64 y arm64) y no pide <code>sudo</code>.</p>
+        <div class="tabs">
       <div role="tablist" aria-label="Formas de instalar">
         <button role="tab" id="tab-term" aria-controls="p-term" aria-selected="true" type="button">Solo terminal</button>
         <button role="tab" id="tab-docker" aria-controls="p-docker" aria-selected="false" tabindex="-1" type="button">Servidor con Docker</button>
@@ -219,34 +313,28 @@
           Homebrew, próximamente.</p>
       </div>
     </div>
-  </section>
 
-  <section id="enlinea" data-section>
-    <h2>Tenerlo en línea</h2>
-    <p class="lead">Un servidor tuyo mantiene las mismas tareas en todas partes. Necesitas HTTPS para usarlo
-      fuera de casa; elige una opción. <strong>No expongas el puerto 8787 sin HTTPS.</strong></p>
+      </div>
+    </section>
 
-    <table class="ls">
+
+    <section class="sec" id="servidor" data-section data-n="07" data-t="Servidor propio">
+      <div class="sh"><span><span class="n">07</span> / Servidor propio</span><span>opcional</span></div>
+      <div class="sb">
+        <h2 class="rv">Conéctalo todo, <em>en vivo.</em></h2>
+        <p class="lead">Un servidor tuyo mantiene las mismas tareas en todas partes. Cuando Claude o tu iPhone cambian algo, la TUI y la web lo muestran al instante: la TUI marca <b class="c-green">● en vivo</b> en la barra. Necesitas HTTPS fuera de casa; <strong>no expongas el puerto 8787 sin HTTPS.</strong></p>
+        <table class="ls">
       <caption class="vh">Opciones para tener tasktui en línea</caption>
       <tbody>
-        <tr><th scope="row"><i class="c-green">◉</i> Cloudflare Tunnel</th><td>Recomendada en casa: Docker + túnel, HTTPS y dominio propio <b>sin abrir puertos</b>.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#docker--cloudflare-tunnel-recomendado">guía</a></td></tr>
-        <tr><th scope="row"><i class="c-cyan">▸</i> Dokploy / Coolify</th><td>Si ya tienes un panel de despliegue: aplicación desde la imagen y un volumen en <code>/data</code>.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#dokploy">guía</a></td></tr>
-        <tr><th scope="row"><i class="c-blue">▣</i> VPS + Caddy</th><td>Un VPS con el dominio apuntando a él; Caddy pone el certificado.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#vps-con-caddy">guía</a></td></tr>
-        <tr><th scope="row"><i class="c-mauve">#</i> Tailscale</th><td>Solo tus dispositivos. claude.ai no llega, salvo con Funnel.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#tailscale">guía</a></td></tr>
+        <tr><th scope="row">Cloudflare Tunnel</th><td>Recomendada en casa: Docker + túnel, HTTPS y dominio propio <b>sin abrir puertos</b>.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#docker--cloudflare-tunnel-recomendado">guía</a></td></tr>
+        <tr><th scope="row">Dokploy / Coolify</th><td>Si ya tienes un panel de despliegue: aplicación desde la imagen y un volumen en <code>/data</code>.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#dokploy">guía</a></td></tr>
+        <tr><th scope="row">VPS + Caddy</th><td>Un VPS con el dominio apuntando a él; Caddy pone el certificado.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#vps-con-caddy">guía</a></td></tr>
+        <tr><th scope="row">Tailscale</th><td>Solo tus dispositivos. claude.ai no llega, salvo con Funnel.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md#tailscale">guía</a></td></tr>
       </tbody>
     </table>
     <p class="demo-note">Ejemplo real: el autor lo corre en un servidor casero con Dokploy y un Cloudflare Tunnel.</p>
-  </section>
 
-  <section id="clientes" data-section>
-    <h2>Conéctalo todo, en vivo</h2>
-    <p class="lead">Un solo servidor es la fuente de verdad y todos los clientes hablan la misma API.
-      Cuando Claude o tu iPhone cambian algo, la TUI y la web lo muestran al instante: la TUI marca
-      <b class="c-green">● en vivo</b> en la barra.</p>
-    <p>Para la terminal: <code>tasktui server connect https://tareas.tu-dominio.com</code>.
-      Para saber si todo va bien: <code>tasktui server status</code>.</p>
-
-    <div class="arch" role="img" aria-label="La TUI, la CLI, la página web y Claude se conectan por HTTPS con token a tu servidor, que guarda las tareas en SQLite.">
+        <div class="arch" role="img" aria-label="La TUI, la CLI, la página web y Claude se conectan por HTTPS con token a tu servidor, que guarda las tareas en SQLite.">
       <ul class="arch-clients">
         <li><b>TUI</b><span>terminal</span></li>
         <li><b>CLI</b><span>scripts</span></li>
@@ -264,41 +352,24 @@
     <table class="ls">
       <caption class="vh">Clientes de tasktui</caption>
       <tbody>
-        <tr><th scope="row"><i class="c-green">◉</i> TUI</th><td>Tres paneles, atajos estilo vim, deshacer de 50 pasos, detalle desplazable (<kbd>o</kbd> lo abre completo) y notas editables. Se actualiza en vivo.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">uso.md</a></td></tr>
-        <tr><th scope="row"><i class="c-cyan">❯</i> CLI</th><td>Cada comando acepta <code>--json</code>: sirve igual para tus scripts que para un agente.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#cli-scripts-y-claude">uso.md</a></td></tr>
-        <tr><th scope="row"><i class="c-blue">▣</i> Web</th><td>Página instalable (en el iPhone: Compartir, «Agregar a pantalla de inicio»), en vivo; en lectura funciona sin conexión.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/web.md">web.md</a></td></tr>
-        <tr><th scope="row"><i class="c-mauve">#</i> MCP</th><td>Claude consulta y maneja tus tareas con las mismas reglas que la TUI (14 herramientas). Lo que haga llega en vivo a tu terminal.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
-        <tr><th scope="row"><i class="c-yellow">▸</i> Mac</th><td>Avisos nativos a la hora de cada tarea, con Completar y Posponer.</td><td><a href="https://github.com/alfonsoHR98/tasktui#avisos-en-la-mac">README</a></td></tr>
+        <tr><th scope="row">TUI</th><td>Tres paneles, atajos estilo vim, deshacer de 50 pasos, detalle desplazable (<kbd>o</kbd> lo abre completo) y notas editables. Se actualiza en vivo.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">uso.md</a></td></tr>
+        <tr><th scope="row">CLI</th><td>Cada comando acepta <code>--json</code>: sirve igual para tus scripts que para un agente.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#cli-scripts-y-claude">uso.md</a></td></tr>
+        <tr><th scope="row">Web</th><td>Página instalable (en el iPhone: Compartir, «Agregar a pantalla de inicio»), en vivo; en lectura funciona sin conexión.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/web.md">web.md</a></td></tr>
+        <tr><th scope="row">MCP</th><td>Claude consulta y maneja tus tareas con las mismas reglas que la TUI (14 herramientas). Lo que haga llega en vivo a tu terminal.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
+        <tr><th scope="row">Mac</th><td>Avisos nativos a la hora de cada tarea, con Completar y Posponer.</td><td><a href="https://github.com/alfonsoHR98/tasktui#avisos-en-la-mac">README</a></td></tr>
       </tbody>
     </table>
-  </section>
 
-  <section id="chat" data-section>
-    <h2>Pregúntale a tu IA, sin salir</h2>
-    <p class="lead">Pulsa <kbd>c</kbd> sobre una tarea y se abre un chat a la derecha, con la tarea
-      como contexto: descripción, notas, fechas y el resto de su proyecto. Usa el agente que ya tienes
-      (<code>claude</code>, <code>codex</code>, <code>gemini</code>…), con tu cuenta y tus alias.</p>
-    <table class="ls">
-      <caption class="vh">El chat con IA</caption>
-      <tbody>
-        <tr><th scope="row"><i class="c-mauve">c</i> Chat</th><td>Historial, caja de pregunta y selector de agente o modelo con <kbd>Ctrl</kbd>+<kbd>G</kbd>. La conversación se conserva entre mensajes.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#chat-con-ia">uso.md</a></td></tr>
-        <tr><th scope="row"><i class="c-cyan">C</i> Agente</th><td>El agente completo, con la tarea como contexto, en un popup de herdr, un split de Ghostty o la misma terminal.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md#chat-con-ia">uso.md</a></td></tr>
-        <tr><th scope="row"><i class="c-green">✓</i> Seguimiento</th><td>El agente puede dejar notas o cerrar la tarea con la CLI, y la lista se actualiza sola.</td><td><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">mcp.md</a></td></tr>
-      </tbody>
-    </table>
-    <pre class="code"><span class="cm"># ~/.config/tasktui/config.toml</span>
-chat_agente = "clp-haiku"
+      </div>
+    </section>
 
-[chat]
-clp-haiku = "clp --model haiku -p {prompt} {session_flag}"
-cln       = "cln -p {prompt} {session_flag}"</pre>
-  </section>
 
-  <section id="datos" data-section>
-    <h2>Tuyo de verdad</h2>
-    <p class="lead">Sin cuenta, sin nube ajena. Tus tareas son texto que puedes leer, respaldar y mover.</p>
-
-    <div class="two">
+    <section class="sec" id="datos" data-section data-n="08" data-t="Tus datos">
+      <div class="sh"><span><span class="n">08</span> / Tus datos</span><span>sin nube ajena</span></div>
+      <div class="sb">
+        <h2 class="rv">Tuyo <em>de verdad.</em></h2>
+        <p class="lead">Sin cuenta, sin nube ajena. Tus tareas son texto que puedes leer, respaldar y mover.</p>
+        <div class="two">
       <figure class="win small">
         <div class="win-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="win-title">Finanzas.md</span></div>
 <pre class="code md"><span class="c-blue"># Finanzas</span>
@@ -328,12 +399,22 @@ dominio</b> (p1). Hoy tocan <b>Pagar la luz</b> a las
       <li><b>Una persona, un token.</b> Es una herramienta personal, no un servicio multiusuario.</li>
       <li><b>Funciona sin internet.</b> En modo remoto ves la última copia y los cambios se rechazan con un aviso en vez de perderse.</li>
     </ul>
-  </section>
 
-  <section id="atajos" data-section>
-    <h2>Hecho para el teclado</h2>
-    <p class="lead">Si usas vim, ya sabes moverte. Lo demás cabe en una línea.</p>
-    <dl class="keys">
+        <ul class="facts">
+          <li><b>Exporta cuando quieras.</b> <code>tasktui export</code> escribe todo a Markdown y <code>/api/export</code> lo entrega en JSON.</li>
+          <li><b>Una persona, un token.</b> Es una herramienta personal, no un servicio multiusuario.</li>
+          <li><b>Funciona sin internet.</b> En modo remoto ves la última copia y los cambios se rechazan con un aviso en vez de perderse.</li>
+        </ul>
+      </div>
+    </section>
+
+
+    <section class="sec" id="atajos" data-section data-n="09" data-t="Atajos">
+      <div class="sh"><span><span class="n">09</span> / Atajos</span><span>hecho para el teclado</span></div>
+      <div class="sb">
+        <h2 class="rv">Si usas vim, <em>ya sabes.</em></h2>
+        <p class="lead">Moverte, añadir, completar, editar. Lo demás cabe en una línea.</p>
+        <dl class="keys">
       <div><dt><kbd>j</kbd><kbd>k</kbd></dt><dd>moverse</dd></div>
       <div><dt><kbd>h</kbd><kbd>l</kbd></dt><dd>barra lateral ↔ lista</dd></div>
       <div><dt><kbd>a</kbd></dt><dd>añadir con captura rápida</dd></div>
@@ -350,18 +431,42 @@ dominio</b> (p1). Hoy tocan <b>Pagar la luz</b> a las
       <div><dt><kbd>/</kbd></dt><dd>buscar</dd></div>
       <div><dt><kbd>u</kbd></dt><dd>deshacer, hasta 50 pasos</dd></div>
     </dl>
-    <div class="cta end">
-      <a class="btn primary" href="https://github.com/alfonsoHR98/tasktui">Ver el código en GitHub <span aria-hidden="true">→</span></a>
-      <a class="btn" href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">Leer la guía de uso</a>
-    </div>
-  </section>
+      </div>
+    </section>
 
-  <footer>
-    <p><span class="c-green">✓</span> tasktui · software libre bajo licencia <a href="https://github.com/alfonsoHR98/tasktui/blob/main/LICENSE">MIT</a></p>
-    <p>Hecho por <a href="https://github.com/alfonsoHR98">alfonsoHR98</a> · tipografías Departure Mono y JetBrains Mono (OFL)</p>
-  </footer>
+    <section class="sec final" id="final" data-section data-n="10" data-t="Empezar">
+      <div class="sh"><span><span class="n">10</span> / Empezar</span><span>es libre</span></div>
+      <div class="sb">
+        <h2 class="rv">Tus tareas, <em>en tu terminal.</em></h2>
+        <p class="lead c">Software libre bajo licencia MIT. Instálalo, léelo y cámbialo.</p>
+        <div class="cta">
+          <a class="btn primary" href="#instalar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>Instalar</a>
+          <a class="btn" href="https://github.com/alfonsoHR98/tasktui"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4"/></svg>Ver el código</a>
+          <a class="btn" href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">Guía de uso</a>
+        </div>
+      </div>
+    </section>
+  </div>
 </main>
 
+<footer>
+  <div class="foot">
+    <div><a class="logo" href="#inicio"><svg viewBox="0 0 11 11" aria-hidden="true"><path d="M1 5h2v2H1zM3 7h2v2H3zM5 5h2v2H5zM7 3h2v2H7zM9 1h2v2H9z"/></svg><span>task<b>tui</b></span></a>
+      <p>Tus tareas viven en tu terminal. Software libre hecho en Go.</p></div>
+    <div><h3>Producto</h3><ul><li><a href="#demo">Demo en vivo</a></li><li><a href="#captura">Captura rápida</a></li><li><a href="#vistas">Las vistas</a></li><li><a href="#instalar">Instalar</a></li></ul></div>
+    <div><h3>Documentación</h3><ul>
+      <li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/uso.md">Uso</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/servidor.md">Servidor</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/docker.md">Docker</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/mcp.md">MCP</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/docs/api.md">API</a></li></ul></div>
+    <div><h3>Proyecto</h3><ul><li><a href="https://github.com/alfonsoHR98/tasktui">GitHub</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/releases">Versiones</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/CHANGELOG.md">Cambios</a></li><li><a href="https://github.com/alfonsoHR98/tasktui/blob/main/LICENSE">Licencia MIT</a></li></ul></div>
+  </div>
+  <div class="legal"><span>Hecho por <a href="https://github.com/alfonsoHR98">alfonsoHR98</a></span><span>Tipografías Departure Mono y JetBrains Mono (OFL)</span></div>
+</footer>
+
+<dialog class="lb" id="lb" aria-label="Captura ampliada">
+  <img id="lb-img" alt="">
+  <div class="lb-bar"><span id="lb-cap"></span><button type="button" id="lb-x">Cerrar</button></div>
+</dialog>
+
 <script src="app.js" defer></script>
+<script src="scroll.js" defer></script>
 </body>
 </html>
